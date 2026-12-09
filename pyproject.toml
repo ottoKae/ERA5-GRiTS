@@ -1,0 +1,37 @@
+[build-system]
+requires = ["setuptools>=77", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "era5grits"
+version = "0.1.0b1"
+description = "ERA5 native-grid time series using ResearchDataHub's NCAR GDEX/NCSS download chain"
+readme = "README.md"
+requires-python = ">=3.12"
+license = "MIT"
+license-files = ["LICENSE", "THIRD_PARTY_NOTICES.md"]
+dependencies = [
+  "researchdatahub @ git+https://github.com/Neiyako/ResearchDataHub.git@0ac6532dc2de606566ab1a9980b2aee462c8b809",
+  "httpx>=0.27",
+  "numpy", "xarray>=2025.1", "dask[array]", "netCDF4", "zarr>=3,<4",
+  "pydantic>=2.7", "pyyaml>=6", "pyarrow", "psutil",
+]
+
+[project.optional-dependencies]
+dev = ["pytest>=8"]
+spatial = ["geopandas>=1.0"]
+
+[project.scripts]
+era5grits = "era5grits.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["src"]
+addopts = "-p no:cacheprovider"
+
+[tool.ruff]
+target-version = "py312"
+line-length = 100

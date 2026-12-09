@@ -1,0 +1,3 @@
+include tests/conftest.py
+include tests/fixtures/README.md
+include tests/fixtures/henan_geoboundaries_china_adm1_2019.geojson
