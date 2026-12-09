@@ -12,11 +12,15 @@
   <a href="#快速开始"><img src="https://img.shields.io/badge/Python-3.12%2B-3776AB?logo=python&amp;logoColor=white" alt="Python 3.12 及以上"></a>
   <a href="https://github.com/ottoKae/ERA5-GRiTS/releases"><img src="https://img.shields.io/badge/version-0.1.0b1-orange" alt="版本 0.1.0b1"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-green" alt="MIT 许可证"></a>
+  <a href="https://github.com/ottoKae/ERA5-GRiTS/actions"><img src="https://img.shields.io/badge/CI-Windows%20%7C%20Linux%20tested-blue" alt="Windows 和 Linux 已通过 CI"></a>
+  <img src="https://img.shields.io/badge/macOS-not%20verified-lightgrey" alt="macOS 尚未单独验证">
 </p>
 
-**ERA5-GRiTS 是基于 [ResearchDataHub（RDH）](https://github.com/Neiyako/ResearchDataHub) 数据获取能力构建的 ERA5 专用科研数据管线。最值得强调的成果，是可验证、可恢复、可直接分析的区域 Data Cube 工作流。**
+**[English](README_EN.md) · 简体中文**
 
-**感谢 ResearchDataHub 的作者与贡献者提供 NCAR 数据发现和 HTTP 传输能力。** 本项目在运行时直接调用 RDH，并在此基础上实现 ERA5 专用科学处理、产品复用与本地分析接口。完整依赖归属与许可证见 [第三方致谢](THIRD_PARTY_NOTICES.md)。
+**ERA5-GRiTS 是基于 [ResearchDataHub（RDH）](https://github.com/Neiyako/ResearchDataHub) 数据获取能力构建的 ERA5 专用科研数据管线。核心成果是可验证、可恢复、可直接分析的区域 Data Cube 工作流。**
+
+感谢 ResearchDataHub 的作者与贡献者提供 NCAR 数据发现和 HTTP 传输能力。本项目在运行时直接调用 RDH，并在此基础上实现 ERA5 专用科学处理、产品复用与本地分析接口。完整依赖归属与许可证见 [第三方致谢](THIRD_PARTY_NOTICES.md)。
 
 通过 [NSF NCAR GDEX](https://gdex.ucar.edu/datasets/d633000/) 公开访问路线免费获取 ERA5 0.25° 逐小时数据，**无需 CDS 账号或 API Key**，按指定经纬度框生成本地 **Zarr Cube、Parquet 目录与来源记录**，支持成果复用、限流自动冷却和离线提取。当前为 **`0.1.0b1`（Beta）**，支持范围见下文。
 
@@ -176,7 +180,7 @@ era5grits process --config config/my_surface.yaml --max-attempts 1 --stop-on-rat
 | 预报类 | `lsp` 有代表性样本；其他预报变量及均值、极值语义尚未完成验收。 |
 | Cube 读取、只读状态与站点 CSV | 已在真实本地归档上完成检查。 |
 | 矢量边界掩膜 | 已验收合成几何及公开 geoBoundaries 河南样本的投影 GPKG、UTF-8 Shapefile 与 CRS 转换；样本不代表权威行政区划。 |
-| 平台与安装 | Beta 发版时 Windows / Linux Python 3.12 各通过 153 项离线测试，并完成打包与安装检查；见 [双平台 CI](https://github.com/ottoKae/ERA5-GRiTS/actions/runs/48234714693)。macOS 未单独验收。 |
+| 平台与安装 | Windows 与 Ubuntu Linux 的 Python 3.12 各通过 153 项离线测试，并完成打包与安装检查；见 [双平台 CI](https://github.com/ottoKae/ERA5-GRiTS/actions/runs/48234714693)。macOS 尚未纳入 CI 或单独验收。 |
 | 覆盖与数据源 | 九年全量及完整 224 条目尚未完成；当前工作流使用 NCAR 公开源，CDS 尚未接入。 |
 
 软件提供区域格点选择、来源与数值校验、可验证的缓存复用、限流暂停及离线提取。公共服务的限流和公网波动仍会影响下载；HTTP 429 不能据此推定固定的单用户配额或限流窗口。运行期会监测磁盘剩余空间，并在低于预留阈值时请求停止任务。
