@@ -10,7 +10,7 @@
 
 <p align="center">
   <a href="#安装"><img src="https://img.shields.io/badge/Python-3.12%2B-3776AB?logo=python&amp;logoColor=white" alt="Python 3.12 及以上"></a>
-  <a href="pyproject.toml"><img src="https://img.shields.io/badge/version-0.1.0b1%20candidate-orange" alt="版本候选 0.1.0b1"></a>
+  <a href="pyproject.toml"><img src="https://img.shields.io/badge/version-0.1.0b1-orange" alt="源码版本 0.1.0b1"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-green" alt="MIT 许可证"></a>
 </p>
 
@@ -18,19 +18,21 @@ ERA5-GRiTS 读取 NSF NCAR GDEX 发布的 ERA5 0.25° 小时产品，按区域�
 
 ## 当前版本与支持范围
 
-当前源码准备作为 **`0.1.0b1` Beta 候选**。它不是九年全量数据交付，也不表示所有 224 个计划条目均已验收。Beta 发布门槛和正式版计划尚在执行。
+当前源码版本为 **`0.1.0b1`（Beta）**，实际发布状态见 [GitHub Releases](https://github.com/ottoKae/ERA5-GRiTS/releases)。它不是九年全量数据交付，也不表示所有 224 个计划条目均已验收。
 
 | 能力 | 当前证据与限制 |
 | --- | --- |
 | 地表、压力、柱积分和静态场 | 代码链路已实现，已有代表性 ERA5 样本完成生产和数值检查；样本通过不等于所有年月均已下载。 |
-| 核心六变量 `t2m, d2m, u10, v10, t, q` | 2017-01 的 `t2m/u10/v10` 已完成逐值验收；`d2m` 最近一次请求受到 NCSS HTTP 429 限流。边界月与后续压力月仍未全部通过。 |
+| 核心六变量 `t2m, d2m, u10, v10, t, q` | 2017-01 四个地表变量已逐值验收，共 1,767,744 个值位置精确匹配；压力日后续请求遇到 429。其余边界月与长期运行验收未完成，已停止为扩展验收覆盖而持续下载。 |
 | 预报类 | `lsp` 有代表性样本；均值、极值及其他预报变量仍属实验范围。 |
 | `open_cube()` 与 `era5grits status` | 已在本机真实归档上完成检查；`status` 只读本地记录，不发起下载。 |
 | 站点 CSV 提取 | 已用本机真实产品完成逐值检查。 |
 | 矢量边界掩膜 | 合成几何及公开 geoBoundaries 河南样本的投影 GPKG／UTF-8 Shapefile、CRS 转换和中文属性读取均已验收；样本不是权威行政区划，也不默认适用于具体研究。 |
-| 全量与平台 | 2017–2025 河南九年全量及完整 224 条目尚未完成；Windows 与 Ubuntu 24.04/WSL 的干净 Python 3.12 环境各通过 144 项离线测试，GitHub Actions 尚未运行。 |
+| 全量与平台 | 2017–2025 河南九年全量及完整 224 条目尚未完成；当前源码在 Windows Python 3.12 环境通过 153 项离线测试。新增 download 前的基线在 Windows 与 Ubuntu 24.04/WSL 各通过 144 项；远端 CI 状态见仓库 Actions。 |
 
 ## 数据来源与访问方式：NCAR、S3 与 AWS 区域
+
+软件提供区域格点选择、来源与数值校验、可验证的缓存复用、限流暂停及离线 Cube/站点提取。断点续传需源服务支持且能验证对象身份；NCSS 动态子集通常需要重新请求未完成的响应。工具不承诺绕过上游限流、消除公网波动、固定吞吐或隔夜完成。HTTP 429 说明本次请求受到限流，不能据此推定服务端的单用户配额或时间窗口。CDS 当前未接入，账号恢复不是使用已有 NCAR 工作流的前提。
 
 ERA5 由 ECMWF 生产，NSF NCAR GDEX 整理发布本项目使用的产品。`s3://nsf-ncar-era5` 是 NSF NCAR 同一公开数据集的一种 S3 分发位置，位于 AWS `us-west-2` 区域；**AWS 区域是数据存放位置，不是新的 ERA5 数据源**。[NCAR 数据集](https://gdex.ucar.edu/datasets/d633000/) · [AWS 数据登记](https://registry.opendata.aws/nsf-ncar-era5/) · [AWS 区域说明](https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/Concepts.RegionsAndAvailabilityZones.html)
 
@@ -96,6 +98,22 @@ era5grits status --config config/my_surface.yaml
 `process` 会访问配置指定的数据源；重复运行前先查看状态并遵守共享冷却时间。不要为绕过 429 同时启动多个相同输出根目录的进程。`status` 是本地只读命令，不联网、不创建计划。输出根目录由配置中的 `output_root` 指定；产品按不可变单元写入，目录和来源记录可用于之后离线读取。
 
 压力层配置示例见 [`config/pressure.example.yaml`](config/pressure.example.yaml)。当前示例配置和能力列表不等于 224 条目均已通过真实数据验证。
+
+### 低频自动下载
+
+实际需要的年月可以交给 `download` 持续处理。配置须使用 `download_route: ncss`、`workers: 1`，时间区间可覆盖多个月；先用 `plan` 检查任务范围。
+
+```sh
+era5grits download --config config/my_surface.yaml --success-interval-seconds 60 --rate-limit-cooldown-seconds 7200 --max-rate-limit-pauses 3
+```
+
+默认每次成功的源资产处理后至少等待 60 秒；每个调度和底层传输均只尝试一次。遇到 429，当前批次保存状态并退出，外层读取共享冷却记录后休眠，到期自动用原配置恢复，复用已完成产品和校验通过的源文件。等待发生在下载批次外，不会被“30 分钟无进展”的传输保护误停。终端会打印等待截止时间；`status` 仍可只读查看进度。
+
+同一次命令内遇到限流时，客户端最低冷却依次为 2、4、8 小时（之后最多提升至基值的 8 倍），服务端 `Retry-After` 更长则服从服务端。默认允许 3 次自动限流暂停；再次限流就保存新截止时间并退出，避免无限探测。60 秒及 2 小时是保守运行起点，并非已测得的 NCAR 配额。已有冷却在重启后仍有效；自动暂停计数在新命令中重新开始。
+
+其他错误和磁盘、内存、传输预算保护仍会停止并报告原因；当前每批默认 6 小时、2 GiB 载荷等限制保留，`download` 不自动绕过这些停止。按 Ctrl+C 可结束等待；重新运行同一命令即可继续。电脑必须保持运行、网络可用，终端关闭或电脑休眠不会继续下载；此命令不是系统后台服务。同一输出目录只运行一个下载进程，避免共享目录写入冲突和重复请求。
+
+软件发版依据已声明功能、离线回归、安装和代表性实数据证据。N1/N2 未完成部分保留为运行覆盖缺口，不再以持续消耗公共接口配额作为发版条件；九年覆盖与 224 条目扩展单独记录。
 
 ## 读取 Cube 与空间提取
 

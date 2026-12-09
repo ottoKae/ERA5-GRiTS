@@ -19,6 +19,11 @@ def main(argv=None) -> int:
     doctor.add_argument("--config", type=Path)
     local_status = commands.add_parser("status", help="Show local progress for a frozen plan; no download")
     local_status.add_argument("--config", type=Path, required=True)
+    automatic = commands.add_parser("download", help="Low-frequency NCSS download with automatic cooldown/resume")
+    automatic.add_argument("--config", type=Path, required=True)
+    automatic.add_argument("--success-interval-seconds", type=float, default=60)
+    automatic.add_argument("--rate-limit-cooldown-seconds", type=float, default=7200)
+    automatic.add_argument("--max-rate-limit-pauses", type=int, default=3)
     for command in ("plan", "process"):
         sub = commands.add_parser(command)
         sub.add_argument("--config", type=Path, required=True)
@@ -49,6 +54,13 @@ def main(argv=None) -> int:
         config = load_config(args.config)
         if args.command == "plan":
             result = plan(config)
+        elif args.command == "download":
+            from .download import download
+            result = download(
+                config, success_interval_seconds=args.success_interval_seconds,
+                rate_limit_cooldown_seconds=args.rate_limit_cooldown_seconds,
+                max_rate_limit_pauses=args.max_rate_limit_pauses,
+            )
         else:
             if (args.stop_on_rate_limit or args.stop_on_failure) and args.max_attempts != 1:
                 parser.error("--stop-on-rate-limit/--stop-on-failure require --max-attempts 1")
@@ -67,6 +79,9 @@ def main(argv=None) -> int:
                                    else "not started; whole-file sizes are frozen catalogue declarations, checked at transfer")}
         print(json.dumps(result, ensure_ascii=False, indent=2))
         return 1 if result.get("status") in {"incomplete", "paused"} else 0
+    except KeyboardInterrupt:
+        print("era5grits: interrupted; resume with the same configuration", file=sys.stderr)
+        return 130
     except Exception as exc:
         print(f"era5grits: {type(exc).__name__}: {exc}", file=sys.stderr)
         return 1
