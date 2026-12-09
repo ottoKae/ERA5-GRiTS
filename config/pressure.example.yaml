@@ -1,0 +1,11 @@
+output_root: ../outputs/pressure-pilot
+region: wuhan
+product: pressure
+variables: [t, q]
+pressure_levels: [1000, 850, 500]
+start: '2024-01-01T00:00:00Z'
+end: '2024-01-01T06:00:00Z'
+bbox: [114.0, 30.0, 114.5, 30.5]
+segment_hours: 6
+workers: 1
+max_response_mb: 64

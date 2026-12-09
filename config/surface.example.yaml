@@ -1,0 +1,11 @@
+# Paths are relative to this YAML. Time interval is [start,end), in UTC.
+output_root: ../outputs/surface-pilot
+region: wuhan
+product: surface
+variables: [t2m, u10, v10]
+start: '2024-01-01T00:00:00Z'
+end: '2024-01-01T06:00:00Z'
+bbox: [114.0, 30.0, 114.5, 30.5]  # west, south, east, north
+segment_hours: 6
+workers: 1
+max_response_mb: 64

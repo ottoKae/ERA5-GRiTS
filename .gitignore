@@ -221,3 +221,17 @@ __marimo__/
 
 # Streamlit
 .streamlit/secrets.toml
+
+# ERA5-GRiTS local outputs and private run records
+outputs/
+*.part
+/.tmp/
+/tooling/diagnostics/
+/config/henan*.yaml
+/config/local/
+/docs/HENAN_*.md
+/docs/BETA_RELEASE_PLAN_ZH.md
+/docs/V1_0_RELEASE_PLAN_ZH.md
+/docs/ERA5_DATA_ACCESS_ROUTE_ASSESSMENT_ZH.md
+/docs/STREAMING_DOWNLOAD_OPTIMIZATION_PLAN_ZH.md
+/docs/UPSTREAM_AUDIT_ZH.md
