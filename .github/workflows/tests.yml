@@ -1,6 +1,8 @@
 name: tests
 
 on:
+  pull_request:
+    branches: [main]
   workflow_dispatch:
 
 permissions:
@@ -35,3 +37,4 @@ jobs:
           python -m pip install --force-reinstall --no-deps "${{ runner.temp }}/wheel/era5grits-0.1.0b1-py3-none-any.whl"
           python -c "import era5grits; from pathlib import Path; assert 'site-packages' in str(Path(era5grits.__file__).resolve()); print(era5grits.__version__, era5grits.__file__)"
           python -m era5grits --help
+          python -m era5grits download --help
