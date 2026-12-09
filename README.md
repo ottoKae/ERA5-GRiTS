@@ -3,55 +3,33 @@
 </p>
 
 <p align="center">
-  <em>把 ERA5 小时数据整理为可复用的区域格网时间序列。</em>
+  <em>把 ERA5 逐小时数据整理为可复用的区域格网时间序列。</em>
   <br>
-  <em>从 NCAR 数据访问、科学变量校验到 Zarr Cube 与本地提取。</em>
+  <em>免费访问 NCAR ERA5 · 区域裁剪与校验 · 本地 Zarr Cube 与站点提取</em>
 </p>
 
 <p align="center">
-  <a href="#安装"><img src="https://img.shields.io/badge/Python-3.12%2B-3776AB?logo=python&amp;logoColor=white" alt="Python 3.12 及以上"></a>
-  <a href="pyproject.toml"><img src="https://img.shields.io/badge/version-0.1.0b1-orange" alt="源码版本 0.1.0b1"></a>
+  <a href="#快速开始"><img src="https://img.shields.io/badge/Python-3.12%2B-3776AB?logo=python&amp;logoColor=white" alt="Python 3.12 及以上"></a>
+  <a href="https://github.com/ottoKae/ERA5-GRiTS/releases"><img src="https://img.shields.io/badge/version-0.1.0b1-orange" alt="版本 0.1.0b1"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-green" alt="MIT 许可证"></a>
 </p>
 
-ERA5-GRiTS 读取 NSF NCAR GDEX 发布的 ERA5 0.25° 小时产品，按区域和变量生成 Zarr 数据、Parquet 目录与来源记录。它面向科研数据整理与复用；运行结果应结合数据来源、时间、区域、变量和本机验收记录解释。
+**ERA5-GRiTS 是基于 [ResearchDataHub（RDH）](https://github.com/Neiyako/ResearchDataHub) 数据获取能力构建的 ERA5 专用科研数据管线。最值得强调的成果，是可验证、可恢复、可直接分析的区域 Data Cube 工作流。**
 
-## 当前版本与支持范围
+**感谢 ResearchDataHub 的作者与贡献者提供 NCAR 数据发现和 HTTP 传输能力。** 本项目在运行时直接调用 RDH，并在此基础上实现 ERA5 专用科学处理、产品复用与本地分析接口。完整依赖归属与许可证见 [第三方致谢](THIRD_PARTY_NOTICES.md)。
 
-当前源码版本为 **`0.1.0b1`（Beta）**，实际发布状态见 [GitHub Releases](https://github.com/ottoKae/ERA5-GRiTS/releases)。它不是九年全量数据交付，也不表示所有 224 个计划条目均已验收。
+通过 [NSF NCAR GDEX](https://gdex.ucar.edu/datasets/d633000/) 公开访问路线免费获取 ERA5 0.25° 逐小时数据，**无需 CDS 账号或 API Key**，按指定经纬度框生成本地 **Zarr Cube、Parquet 目录与来源记录**，支持成果复用、限流自动冷却和离线提取。当前为 **`0.1.0b1`（Beta）**，支持范围见下文。
 
-| 能力 | 当前证据与限制 |
-| --- | --- |
-| 地表、压力、柱积分和静态场 | 代码链路已实现，已有代表性 ERA5 样本完成生产和数值检查；样本通过不等于所有年月均已下载。 |
-| 核心六变量 `t2m, d2m, u10, v10, t, q` | 2017-01 四个地表变量已逐值验收，共 1,767,744 个值位置精确匹配；压力日后续请求遇到 429。其余边界月与长期运行验收未完成，已停止为扩展验收覆盖而持续下载。 |
-| 预报类 | `lsp` 有代表性样本；均值、极值及其他预报变量仍属实验范围。 |
-| `open_cube()` 与 `era5grits status` | 已在本机真实归档上完成检查；`status` 只读本地记录，不发起下载。 |
-| 站点 CSV 提取 | 已用本机真实产品完成逐值检查。 |
-| 矢量边界掩膜 | 合成几何及公开 geoBoundaries 河南样本的投影 GPKG／UTF-8 Shapefile、CRS 转换和中文属性读取均已验收；样本不是权威行政区划，也不默认适用于具体研究。 |
-| 全量与平台 | 2017–2025 河南九年全量及完整 224 条目尚未完成；当前源码在 Windows Python 3.12 环境通过 153 项离线测试。新增 download 前的基线在 Windows 与 Ubuntu 24.04/WSL 各通过 144 项；远端 CI 状态见仓库 Actions。 |
+## 快速开始
 
-## 数据来源与访问方式：NCAR、S3 与 AWS 区域
+### 1. 安装
 
-软件提供区域格点选择、来源与数值校验、可验证的缓存复用、限流暂停及离线 Cube/站点提取。断点续传需源服务支持且能验证对象身份；NCSS 动态子集通常需要重新请求未完成的响应。工具不承诺绕过上游限流、消除公网波动、固定吞吐或隔夜完成。HTTP 429 说明本次请求受到限流，不能据此推定服务端的单用户配额或时间窗口。CDS 当前未接入，账号恢复不是使用已有 NCAR 工作流的前提。
+需要 **Python 3.12+、Git**，以及首次安装时访问 GitHub 和 Python 包源的网络连接。先克隆仓库并进入目录：
 
-ERA5 由 ECMWF 生产，NSF NCAR GDEX 整理发布本项目使用的产品。`s3://nsf-ncar-era5` 是 NSF NCAR 同一公开数据集的一种 S3 分发位置，位于 AWS `us-west-2` 区域；**AWS 区域是数据存放位置，不是新的 ERA5 数据源**。[NCAR 数据集](https://gdex.ucar.edu/datasets/d633000/) · [AWS 数据登记](https://registry.opendata.aws/nsf-ncar-era5/) · [AWS 区域说明](https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/Concepts.RegionsAndAvailabilityZones.html)
-
-不同路线返回的数据形态不同：
-
-| 路线 | 读取内容 | 裁剪位置 | 回到本地的内容 |
-| --- | --- | --- | --- |
-| NCAR THREDDS NCSS | 按区域、时间和变量请求的子集 | NCAR 服务端 | 请求的 NetCDF 子集；受服务可用性和限流影响 |
-| NCAR GDEX / OSDF | NCAR 发布的完整归档文件 | 本地 | 完整全球原件，之后由本地流程裁剪 |
-| 本机读取 NCAR S3 | S3 桶中的完整归档对象 | 本地 | 完整全球原件；网络出口影响速度与稳定性 |
-| 同区域云端读取 S3 | 同一桶中的归档对象 | 云主机本地 | 可只回传裁剪结果，但需创建和运行云资源 |
-
-同区域 S3 读取改变的是**计算位置和传输路径**，不是数据集。若两个路线读取同一对象版本并且 SHA-256 一致，才可据此确认原始字节相同；NCSS 返回的是服务端生成的区域子集，文件哈希通常不同，应比较解码后的坐标、时间、层位、单位、缺测和数值。本项目当前不创建 EC2、EBS 或其他付费云资源；同区域云端裁剪不属于当前免费运行流程。
-
-`ResearchDataHub` 为本项目提供 NCAR 发现与传输链路的固定版本；选择 S3 下载入口本身不会创建云主机，也不会自动执行云端裁剪。完整第三方致谢、软件许可证与 ERA5 数据引用要求见 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)。GDEX 数据集页面列出的 DOI 为 [10.5065/BH6N-5N20](https://doi.org/10.5065/BH6N-5N20)，并标明 CC BY 4.0；科研输出应按数据提供方要求引用和致谢。
-
-## 安装
-
-需要 Python 3.12 或更新版本，以及 Git（依赖 `ResearchDataHub` 固定 Git 提交）。
+```sh
+git clone https://github.com/ottoKae/ERA5-GRiTS.git
+cd ERA5-GRiTS
+```
 
 <details open>
 <summary>Windows · PowerShell</summary>
@@ -59,7 +37,7 @@ ERA5 由 ECMWF 生产，NSF NCAR GDEX 整理发布本项目使用的产品。`s3
 ```powershell
 py -3.12 -m venv .venv
 .\.venv\Scripts\Activate.ps1
-python -m pip install -e ".[dev,spatial]"
+python -m pip install -e ".[spatial]"
 era5grits --help
 ```
 
@@ -71,53 +49,81 @@ era5grits --help
 ```sh
 python3.12 -m venv .venv
 source .venv/bin/activate
-python -m pip install -e ".[dev,spatial]"
+python -m pip install -e ".[spatial]"
 era5grits --help
 ```
 
 </details>
 
-依赖首次安装需要网络。下载 ERA5 时还需要能够访问 NCAR；NCSS 可能返回 HTTP 429，程序会按运行控制保存暂停状态。检查本地配置与依赖可运行 `era5grits doctor --config config/surface.example.yaml`；列出已配置的变量可运行 `era5grits variables`。
+`spatial` 安装矢量边界处理所需依赖。本仓库可以单独克隆、安装和运行，**RDH 是必需的运行时依赖**；pip 会按 [`pyproject.toml`](pyproject.toml) 自动安装固定提交 `0ac6532dc2de606566ab1a9980b2aee462c8b809`。无需手工维护另一份 RDH 源码，也无需启动 RDH 的 Web 应用、后台服务或 CLI。固定提交用于保持已验证的接口与行为，不会自动跟随上游最新版本。
 
-## 准备配置与运行
+常用自检命令：
 
-将示例配置复制到自己的任务目录，修改区域、时间、变量和输出目录。时间区间为左闭右开 UTC；`bbox` 顺序为西、南、东、北，单位为十进制度。示例使用单并发和短时间窗口，正式任务应先核对目标 NCAR 资料集、变量和可用时段。
+```sh
+era5grits doctor --config config/surface.example.yaml
+era5grits variables
+```
+
+`doctor` 检查已安装依赖与配置，不下载数据；`variables` 列出当前配置支持的变量，不代表所有变量均已完成真实数据验收。
+
+### 2. 准备配置文件
+
+复制地表示例配置：
 
 ```powershell
+# Windows PowerShell
 Copy-Item config/surface.example.yaml config/my_surface.yaml
 ```
 
-先生成并检查冻结计划，再开始下载：
+```sh
+# Linux / macOS
+cp config/surface.example.yaml config/my_surface.yaml
+```
+
+按需修改 `output_root`、`variables`、`start` / `end` 和 `bbox`：
+
+- 时间区间为左闭右开 UTC，起止时间必须为整点。
+- `bbox` 顺序为 `[西, 南, 东, 北]`，单位为十进制度。
+- 相对 `output_root` 按 YAML 所在目录解析。示例的 `../outputs/surface-pilot` 指向仓库下的 `outputs/surface-pilot`。
+- 示例默认使用 `download_route: ncss` 和 `workers: 1`，请求 2024-01-01 的前六个小时。
+
+气压层配置见 [`config/pressure.example.yaml`](config/pressure.example.yaml)，示例选择 1000、850、500 hPa 三层；可按需选择支持的压力层。
+
+### 3. 下载与查看进度
+
+先生成并检查计划，再启动低频自动下载：
 
 ```sh
 era5grits plan --config config/my_surface.yaml
-era5grits process --config config/my_surface.yaml --max-attempts 1 --stop-on-rate-limit --stop-on-failure
+era5grits download --config config/my_surface.yaml
+```
+
+可在另一个终端查看进度（只读本地记录，不联网）：
+
+```sh
 era5grits status --config config/my_surface.yaml
 ```
 
-`process` 会访问配置指定的数据源；重复运行前先查看状态并遵守共享冷却时间。不要为绕过 429 同时启动多个相同输出根目录的进程。`status` 是本地只读命令，不联网、不创建计划。输出根目录由配置中的 `output_root` 指定；产品按不可变单元写入，目录和来源记录可用于之后离线读取。
+**`download` 仅支持 `download_route: ncss`、`workers: 1`。默认行为：**
 
-压力层配置示例见 [`config/pressure.example.yaml`](config/pressure.example.yaml)。当前示例配置和能力列表不等于 224 条目均已通过真实数据验证。
+- 每次成功的源资产处理后至少等待 60 秒。
+- 遇 HTTP 429 保存状态，默认按至少 2、4、8 小时自动冷却后恢复，最多自动恢复 3 次；服务端 `Retry-After` 更长时服从服务端。再次限流会保存新的冷却截止时间并退出。
+- 重跑同一命令会复用已完成产品和校验通过的源文件。已有共享冷却在重启后仍有效；自动暂停计数在新命令中重新开始。
+- NCSS 动态子集未完成的响应通常需要重新请求；这里的恢复任务与成果复用不表示 NCSS 支持字节级断点续传。
 
-### 低频自动下载
-
-实际需要的年月可以交给 `download` 持续处理。配置须使用 `download_route: ncss`、`workers: 1`，时间区间可覆盖多个月；先用 `plan` 检查任务范围。
+可显式调整间隔和暂停次数：
 
 ```sh
 era5grits download --config config/my_surface.yaml --success-interval-seconds 60 --rate-limit-cooldown-seconds 7200 --max-rate-limit-pauses 3
 ```
 
-默认每次成功的源资产处理后至少等待 60 秒；每个调度和底层传输均只尝试一次。遇到 429，当前批次保存状态并退出，外层读取共享冷却记录后休眠，到期自动用原配置恢复，复用已完成产品和校验通过的源文件。等待发生在下载批次外，不会被“30 分钟无进展”的传输保护误停。终端会打印等待截止时间；`status` 仍可只读查看进度。
+同一 `output_root` 只运行一个下载进程。电脑须保持运行、网络可用；关闭终端或电脑休眠不会继续下载，此命令不是系统后台服务。按 `Ctrl+C` 可中断，之后用相同配置恢复。
 
-同一次命令内遇到限流时，客户端最低冷却依次为 2、4、8 小时（之后最多提升至基值的 8 倍），服务端 `Retry-After` 更长则服从服务端。默认允许 3 次自动限流暂停；再次限流就保存新截止时间并退出，避免无限探测。60 秒及 2 小时是保守运行起点，并非已测得的 NCAR 配额。已有冷却在重启后仍有效；自动暂停计数在新命令中重新开始。
+其他错误以及磁盘、内存和传输预算限制仍会停止任务并报告原因；当前每批默认 6 小时、2 GiB 传输载荷等限制保留，自动冷却等待不计入该批运行时间。低频设置是客户端运行策略，不是已测得的 NCAR 配额，不承诺固定速度或隔夜完成。
 
-其他错误和磁盘、内存、传输预算保护仍会停止并报告原因；当前每批默认 6 小时、2 GiB 载荷等限制保留，`download` 不自动绕过这些停止。按 Ctrl+C 可结束等待；重新运行同一命令即可继续。电脑必须保持运行、网络可用，终端关闭或电脑休眠不会继续下载；此命令不是系统后台服务。同一输出目录只运行一个下载进程，避免共享目录写入冲突和重复请求。
+## 读取数据与空间提取
 
-软件发版依据已声明功能、离线回归、安装和代表性实数据证据。N1/N2 未完成部分保留为运行覆盖缺口，不再以持续消耗公共接口配额作为发版条件；九年覆盖与 224 条目扩展单独记录。
-
-## 读取 Cube 与空间提取
-
-`open_cube()` 从本地产物目录和 catalog 读取一个或多个变量及指定时间段。缺失时间默认报错；明确允许部分覆盖时会返回带缺测状态的结果。
+下载完成后，可离线读取本地 Cube。下面的时间与变量对应未修改的地表示例；在仓库根目录运行，若调整了配置，应同步修改 `root`、变量和时间：
 
 ```python
 from era5grits import open_cube
@@ -127,21 +133,66 @@ with open_cube(
     root,
     variables=("t2m", "u10"),
     start="2024-01-01T00:00:00Z",
-    end="2024-01-02T00:00:00Z",
+    end="2024-01-01T06:00:00Z",
 ) as cube:
     print(cube)
 ```
 
-站点 CSV 输入需要 `station_id,longitude,latitude` 三列并使用 WGS84。掩膜和提取细节见[空间访问指南](docs/SPATIAL_ACCESS_ZH.md)。掩膜输入的来源、版本、坐标系与许可应由使用者核实。
+默认要求时间完整覆盖；如需检查部分覆盖的数据，可传入 `allow_partial=True`。读取已有 Cube 不需要访问 NCAR。
+
+还提供 `create_boundary_mask()` 矢量边界掩膜和 `extract_stations_csv()` 站点提取。站点 CSV 输入须含 `station_id,longitude,latitude` 三列，经纬度使用 WGS84。详细示例见 [空间访问指南](docs/SPATIAL_ACCESS_ZH.md)；边界文件的来源、版本、CRS 与许可应由使用者核实。
+
+## 下载路线：NCAR、S3 与 AWS 区域
+
+ERA5 由 ECMWF 生产，NSF NCAR GDEX 整理发布本项目使用的产品。YAML 的 `download_route` 可选择以下入口：
+
+| 配置值 | 读取与裁剪方式 | 使用命令 |
+| --- | --- | --- |
+| `ncss`（默认） | NCAR 服务端按区域、时间和变量返回子集，节省传输量，受服务可用性和限流影响 | `plan` + `download`；也支持 `process` |
+| `gdex` | 下载 NCAR 完整全球原件，在本地裁剪 | `plan` + `process` |
+| `osdf` | 经 OSDF 访问 NCAR 完整全球原件，在本地裁剪 | `plan` + `process` |
+| `s3` | 从公开桶 `s3://nsf-ncar-era5` 下载完整全球原件，在本地裁剪 | `plan` + `process` |
+
+整文件路线适合按需补缺；区域很小也仍需传输对应全球原件，应先检查计划中的文件大小。修改配置后使用：
+
+```sh
+era5grits plan --config config/my_surface.yaml
+era5grits process --config config/my_surface.yaml --max-attempts 1 --stop-on-rate-limit --stop-on-failure
+```
+
+`process` 遇限流后保存状态并退出，不提供 `download` 的外层自动等待循环。整文件断点续传需源服务支持且能验证对象身份。当前 `lsp` 累计预报产品要求整文件路线，不能使用 NCSS。
+
+**`s3://nsf-ncar-era5` 是 NCAR 同一公开数据集的分发位置；AWS `us-west-2` 是其存储区域，不是另一套 ERA5 数据源。** 本机直读 S3 与在同区云主机读取的区别是计算位置和传输路径。本项目当前在本地裁剪，不创建 EC2、EBS 或其他付费云资源，也不自动执行云端裁剪。见 [AWS 数据登记](https://registry.opendata.aws/nsf-ncar-era5/)。
+
+不同入口不能仅凭数据集名称认定文件字节相同：原件需核对对象版本与 SHA-256；NCSS 返回服务端生成的子集，应比较解码后的坐标、时间、层位、单位、缺测和数值。
+
+## 当前状态与支持范围
+
+当前版本为 **`0.1.0b1`（Beta）**，发布文件见 [GitHub Releases](https://github.com/ottoKae/ERA5-GRiTS/releases)。
+
+| 能力 | 验收范围与限制 |
+| --- | --- |
+| 地表、压力、柱积分和静态场 | 已有代表性 ERA5 样本完成生产与数值检查，不表示所有变量、年月均已验收。 |
+| 预报类 | `lsp` 有代表性样本；其他预报变量及均值、极值语义尚未完成验收。 |
+| Cube 读取、只读状态与站点 CSV | 已在真实本地归档上完成检查。 |
+| 矢量边界掩膜 | 已验收合成几何及公开 geoBoundaries 河南样本的投影 GPKG、UTF-8 Shapefile 与 CRS 转换；样本不代表权威行政区划。 |
+| 平台与安装 | Beta 发版时 Windows / Linux Python 3.12 各通过 153 项离线测试，并完成打包与安装检查；见 [双平台 CI](https://github.com/ottoKae/ERA5-GRiTS/actions/runs/48234714693)。macOS 未单独验收。 |
+| 覆盖与数据源 | 九年全量及完整 224 条目尚未完成；当前工作流使用 NCAR 公开源，CDS 尚未接入。 |
+
+软件提供区域格点选择、来源与数值校验、可验证的缓存复用、限流暂停及离线提取。公共服务的限流和公网波动仍会影响下载；HTTP 429 不能据此推定固定的单用户配额或限流窗口。运行期会监测磁盘剩余空间，并在低于预留阈值时请求停止任务。
 
 ## 本地测试
 
+开发与测试需要安装 `dev` 依赖。为每次测试选择专用临时目录，pytest 会清理该目录：
+
 ```sh
+python -m pip install -e ".[dev,spatial]"
 python -m pytest -p no:cacheprovider --basetemp .tmp/tests/era5grits/run1
 ```
 
-测试使用合成数据和本地 HTTP fixture；它们不代表 NCAR/CDS/S3 服务长期可用，也不替代针对真实数据的科学验收。不要把私有配置、下载产物、运行日志或凭据提交到仓库。
+测试使用合成数据和本地 HTTP fixture，不下载 ERA5，不代表公共服务长期可用。不要提交私有配置、凭据、下载产物或运行日志。
 
-## 许可证与引用
+## 许可证与数据引用
 
-代码采用 MIT 许可证。ERA5 数据由 ECMWF/Copernicus 提供，经 NSF NCAR GDEX 发布；数据使用、引用和致谢要求与代码许可证分开，详见 [第三方致谢与数据引用](THIRD_PARTY_NOTICES.md)。
+- **代码许可**：[MIT License](LICENSE)。RDH 的版权与许可声明保留在 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)。
+- **数据引用**：ERA5 数据由 ECMWF/Copernicus 提供并经 NSF NCAR GDEX 发布，数据集 DOI 为 [10.5065/BH6N-5N20](https://doi.org/10.5065/BH6N-5N20)，GDEX 页面标明 CC BY 4.0。科研成果应按数据提供方要求引用和致谢；软件许可证不替代数据引用义务，详见 [第三方致谢与数据引用](THIRD_PARTY_NOTICES.md)。
