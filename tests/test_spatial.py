@@ -36,6 +36,11 @@ def test_public_henan_boundary_mask_reads_projected_vector_and_chinese_property(
 
     assert bool(mask.inside_region.sel(latitude=34.75, longitude=113.5))
     assert not bool(mask.inside_region.sel(latitude=34.75, longitude=117.0))
+    original = create_boundary_mask(cube, fixture, source="geoBoundaries CHN ADM1",
+                                    version="2019", license="Public Domain")
+    np.testing.assert_array_equal(mask.inside_region, original.inside_region)
+    henan = mask.inside_region.sel(latitude=slice(36.5, 31.25), longitude=slice(110.25, 116.75))
+    assert henan.size == 594 and henan.sum().item() == 257
     assert mask.attrs["boundary_source_crs"] == "EPSG:3857"
     assert mask.attrs["boundary_output_crs"] == "EPSG:4326"
     assert json.loads(mask.attrs["boundary_selected_properties"]) == {"prov_zh": "河南省"}
