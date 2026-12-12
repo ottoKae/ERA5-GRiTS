@@ -78,6 +78,20 @@ def product_manifest(destination):
             for p in sorted(destination.rglob('*')) if p.is_file()}
 
 
+def grid_size_matches(summary, grid):
+    # Legacy writers checked regular spacing and clipped to the bbox, but could omit edge cells.
+    dims = summary.get('dimensions', {})
+    first, last = grid['rows']
+    return dims.get('latitude') == last - first + 1 and dims.get('longitude') == len(grid['columns'])
+
+
+def read_completion(marker, identity):
+    summary = json.loads(marker.read_text(encoding='utf-8'))
+    if identity is not None and not grid_size_matches(summary, identity['grid']):
+        raise ValueError(f'Grid coverage mismatch in saved product: {marker}')
+    return summary
+
+
 def reusable_product(root, unit_id, identity):
     path = root / 'products' / f'{unit_id}.json'
     if not path.exists():
@@ -88,6 +102,7 @@ def reusable_product(root, unit_id, identity):
     destination = root / manifest['record']['path']
     if product_manifest(destination) != manifest['files']:
         raise ValueError(f'Published product checksum mismatch: {destination}')
+    read_completion(destination / '.complete.json', identity)
     return manifest['record']
 
 

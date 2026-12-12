@@ -3,7 +3,7 @@
 from .cube_access import open_cube
 from .spatial import create_boundary_mask, extract_stations_csv
 
-__version__ = "0.1.0b1"
+__version__ = "1.0.0rc1"
 RDH_COMMIT = "0ac6532dc2de606566ab1a9980b2aee462c8b809"
 RDH_URL = "https://github.com/Neiyako/ResearchDataHub"
 

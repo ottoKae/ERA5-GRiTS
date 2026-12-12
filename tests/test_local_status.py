@@ -2,12 +2,13 @@ import json
 
 import pyarrow as pa
 import pyarrow.parquet as pq
+import pytest
 import yaml
 
 from era5grits.cli import main
 from era5grits.config import Config
 from era5grits.local_status import status
-from era5grits.storage import unit_identity
+from era5grits.storage import product_manifest, reusable_product, unit_identity
 from test_config_pipeline import hourly_asset
 
 
@@ -40,14 +41,15 @@ def write_catalog(root, records):
     pq.write_table(pa.Table.from_pylist(records), root / "catalog.parquet")
 
 
-def make_receipt(root, record, identity):
+def make_receipt(root, record, identity, *, columns=27):
     store = root / record["path"]
     store.mkdir(parents=True, exist_ok=True)
-    (store / ".complete.json").write_text(json.dumps({"provenance": {"unit_identity": identity}}),
-                                           encoding="utf-8")
+    marker = {"provenance": {"unit_identity": identity}, "dimensions": {"latitude": 22, "longitude": columns}}
+    (store / ".complete.json").write_text(json.dumps(marker), encoding="utf-8")
     manifest = root / "products" / f"{record['unit_id']}.json"
     manifest.parent.mkdir(parents=True, exist_ok=True)
-    manifest.write_text(json.dumps({"identity": identity, "record": record, "files": {}}), encoding="utf-8")
+    manifest.write_text(json.dumps({"identity": identity, "record": record, "files": product_manifest(store)}),
+                        encoding="utf-8")
 
 
 def test_status_reads_frozen_plan_and_publication_receipts(tmp_path):
@@ -66,6 +68,32 @@ def test_status_reads_frozen_plan_and_publication_receipts(tmp_path):
     assert result["units"][0]["candidates"][0]["unit_id"] == expected_id
     assert result["units"][0]["expected_unit_id"] == expected_id
     assert result["scope"] == "frozen_request_only"
+
+
+def test_status_follows_reused_product_after_region_rename(tmp_path):
+    config = make_config(tmp_path)
+    _, assets = write_plan(tmp_path, config)
+    expected_id, identity = unit_identity(config, "t2m", config.start, config.end, assets)
+    record = catalog_record(expected_id, f"products/{expected_id}/t2m/20240101T00_20240102T00.zarr")
+    make_receipt(tmp_path, record, identity)
+    write_catalog(tmp_path, [record])
+
+    renamed = config.model_copy(update={"region": "renamed"})
+    write_plan(tmp_path, renamed)
+    assert status(renamed)["counts"] == {"registered": 1}
+
+
+def test_legacy_grid_with_matching_hash_but_missing_column_is_not_reusable(tmp_path):
+    config = make_config(tmp_path)
+    _, assets = write_plan(tmp_path, config)
+    unit_id, identity = unit_identity(config, "t2m", config.start, config.end, assets)
+    record = catalog_record(unit_id, f"products/{unit_id}/t2m.zarr")
+    make_receipt(tmp_path, record, identity, columns=26)
+    write_catalog(tmp_path, [record])
+
+    assert status(config)["status"] == "incomplete"
+    with pytest.raises(ValueError, match="Grid coverage mismatch"):
+        reusable_product(tmp_path, unit_id, identity)
 
 
 def test_status_keeps_overlapping_routes_visible_as_ambiguous(tmp_path):
@@ -122,13 +150,16 @@ def test_status_marks_reported_failure_without_network(tmp_path):
 
 def test_status_detects_unregistered_zarr_staging_product(tmp_path):
     config = make_config(tmp_path)
-    write_plan(tmp_path, config)
-    staging = tmp_path / "products" / "unit" / "t2m" / "20240101T00_20240102T00.zarr.partial-crash"
+    _, assets = write_plan(tmp_path, config)
+    unit_id, _ = unit_identity(config, "t2m", config.start, config.end, assets)
+    staging = tmp_path / "products" / unit_id / "t2m" / "20240101T00_20240102T00.zarr.partial-crash"
     staging.mkdir(parents=True)
 
-    result = status(config)
+    assert status(config)["counts"] == {"partial": 1}
 
-    assert result["counts"] == {"partial": 1}
+    other = config.model_copy(update={"region": "other", "bbox": (110.25, 31.25, 112, 33)})
+    write_plan(tmp_path, other)
+    assert status(other)["counts"] == {"pending": 1}
 
 
 def test_status_does_not_report_another_requests_latest_run(tmp_path):

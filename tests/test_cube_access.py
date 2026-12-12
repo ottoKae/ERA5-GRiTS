@@ -15,11 +15,11 @@ START = datetime(2024, 1, 1, tzinfo=UTC)
 BBOX = (0, 0, 0.25, 0.25)
 
 
-def publish_product(root, variable, product, hours, unit_id, *, static=False,
+def publish_product(root, variable, product, hours, unit_id, *, static=False, units="K", offset=0,
                     latitudes=(0, 0.25), longitudes=(0, 0.25), bbox=BBOX):
     source = root / f"{unit_id}.nc"
     values = np.arange(len(hours) * 4, dtype="float32").reshape(len(hours), 2, 2)
-    units = "(0-1)" if static else "K"
+    values += offset
     dataset = xr.Dataset(
         {"T": (("time", "lat", "lon"), values, {"units": units})},
         coords={"time": np.asarray([(START + timedelta(hours=hour)).replace(tzinfo=None)
@@ -43,23 +43,36 @@ def write_catalog(root, records):
     pq.write_table(pa.Table.from_pylist(records), root / "catalog.parquet")
 
 
-def test_open_cube_merges_adjacent_products_and_static_field(tmp_path):
-    first = publish_product(tmp_path, "t2m", "surface", (743,), "jan-a")
-    second = publish_product(tmp_path, "t2m", "surface", (744,), "feb-b")
-    static = publish_product(tmp_path, "lsm", "invariant", (0,), "land", static=True)
-    write_catalog(tmp_path, [first, second, static])
+@pytest.mark.parametrize("midnight", ["2024-02-01", "2024-03-01", "2025-01-01"])
+def test_open_cube_merges_adjacent_products_and_static_field(tmp_path, midnight):
+    boundary = datetime.fromisoformat(midnight).replace(tzinfo=UTC)
+    hour = (boundary - START) // timedelta(hours=1)
+    first = publish_product(tmp_path, "t2m", "surface", (hour - 1,), "before", offset=270)
+    second = publish_product(tmp_path, "t2m", "surface", (hour,), "after", offset=275)
+    static = publish_product(tmp_path, "lsm", "invariant", (0,), "land", static=True, units="(0-1)")
+    write_catalog(tmp_path, [second, first, static])
 
-    start = START + timedelta(hours=743)
-    end = start + timedelta(hours=2)
+    start, end = boundary - timedelta(hours=1), boundary + timedelta(hours=1)
     with open_cube(tmp_path, ["t2m", "lsm"], start, end, chunks=None) as cube:
-        np.testing.assert_array_equal(cube.time.values, np.arange(
-            np.datetime64("2024-01-31T23"), np.datetime64("2024-02-01T01"), np.timedelta64(1, "h")))
+        np.testing.assert_array_equal(cube.time.values, np.datetime64(midnight, "h") + [-1, 0])
+        np.testing.assert_array_equal(cube.t2m.values[:, -1, 0], [270, 275])
+        assert cube.t2m.attrs["units"] == "K"
         assert cube.t2m.dims == ("time", "latitude", "longitude")
         assert cube.lsm.dims == ("latitude", "longitude")
         assert cube.sizes == {"time": 2, "latitude": 2, "longitude": 2}
         coverage = json.loads(cube.attrs["coverage"])
         assert coverage["t2m"]["missing_hours"] == 0
         assert len(json.loads(cube.attrs["source_products"])) == 3
+
+
+def test_open_cube_rejects_conflicting_units_across_products(tmp_path):
+    first = publish_product(tmp_path, "t2m", "surface", (743,), "jan", units="K")
+    second = publish_product(tmp_path, "t2m", "surface", (744,), "feb", units="degC")
+    write_catalog(tmp_path, [first, second])
+    start = START + timedelta(hours=743)
+    with pytest.raises(ValueError, match="Conflicting units for 't2m'") as error:
+        open_cube(tmp_path, ["t2m"], start, start + timedelta(hours=2), chunks=None)
+    assert "K" in str(error.value) and "degC" in str(error.value)
 
 
 def test_open_cube_rejects_gaps_unless_partial_is_explicit(tmp_path):

@@ -10,30 +10,32 @@
 
 <p align="center">
   <a href="#quick-start"><img src="https://img.shields.io/badge/Python-3.12%2B-3776AB?logo=python&amp;logoColor=white" alt="Python 3.12 or later"></a>
-  <a href="https://github.com/ottoKae/ERA5-GRiTS/releases"><img src="https://img.shields.io/badge/version-0.1.0b1-orange" alt="Version 0.1.0b1"></a>
+  <a href="#current-status-and-support-scope"><img src="https://img.shields.io/badge/version-1.0.0rc1-orange" alt="Release candidate 1.0.0rc1"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-green" alt="MIT License"></a>
-  <a href="https://github.com/ottoKae/ERA5-GRiTS/actions"><img src="https://img.shields.io/badge/CI-Windows%20%7C%20Linux%20tested-blue" alt="Windows and Linux tested in CI"></a>
+  <a href="https://github.com/ottoKae/ERA5-GRiTS/actions"><img src="https://img.shields.io/badge/CI-Windows%20%7C%20Linux-blue" alt="Windows and Linux CI"></a>
   <img src="https://img.shields.io/badge/macOS-not%20verified-lightgrey" alt="macOS not individually verified">
 </p>
 
-**[English](README_EN.md) · [简体中文](README.md)**
+**English · [简体中文](README.md)**
 
 **ERA5-GRiTS is an ERA5-focused scientific data pipeline built on the data acquisition capabilities of [ResearchDataHub (RDH)](https://github.com/Neiyako/ResearchDataHub). Its core contribution is a verifiable, recoverable regional Data Cube workflow that is ready for analysis.**
 
 We thank the ResearchDataHub authors and contributors for providing NCAR data discovery and HTTP transfer capabilities. ERA5-GRiTS calls RDH at runtime and adds ERA5-specific scientific processing, product reuse, and local analysis interfaces. See [third-party acknowledgements](THIRD_PARTY_NOTICES.md) for dependency details and license notices.
 
-ERA5-GRiTS accesses the public [NSF NCAR GDEX](https://gdex.ucar.edu/datasets/d633000/) distribution of hourly ERA5 at 0.25° resolution. **No CDS account or API key is required.** It produces local **Zarr cubes, a Parquet catalog, and provenance records** for a requested bounding box, with product reuse, automatic rate-limit cooldowns, and offline extraction. The current release is **`0.1.0b1` (Beta)**; see the support scope below.
+ERA5-GRiTS accesses the public [NSF NCAR GDEX](https://gdex.ucar.edu/datasets/d633000/) distribution of hourly ERA5 at 0.25° resolution. **No CDS account or API key is required.** It produces local **Zarr cubes, a Parquet catalog, and provenance records** for a requested bounding box, with product reuse, automatic rate-limit cooldowns, and offline extraction. This guide covers **release candidate `1.0.0rc1`**. See the [support scope](#current-status-and-support-scope).
 
 ## Quick start
 
 ### 1. Install
 
-You need **Python 3.12+, Git**, and an internet connection to GitHub and the Python package index for the initial installation. Clone the repository and enter its directory:
+You need **Python 3.12+, Git**, and an internet connection to GitHub and the Python package index for the initial installation. The following commands fetch the candidate branch.
 
 ```sh
-git clone https://github.com/ottoKae/ERA5-GRiTS.git
+git clone --branch release/v1.0.0rc1 https://github.com/ottoKae/ERA5-GRiTS.git
 cd ERA5-GRiTS
 ```
+
+If you unpacked a source distribution, enter the directory containing `pyproject.toml`. If you already installed the wheel, skip the installation steps and go to the diagnostics below. For the wheel or the published `0.1.0b1` Python source distribution, first save the [surface example](config/surface.example.yaml) and [pressure example](config/pressure.example.yaml) from the repository under `config/` in your working directory.
 
 <details open>
 <summary>Windows · PowerShell</summary>
@@ -68,7 +70,7 @@ era5grits doctor --config config/surface.example.yaml
 era5grits variables
 ```
 
-`doctor` checks installed dependencies and the configuration without downloading data. `variables` lists variables supported by the current configuration; it does not mean every variable has been validated against real data.
+`doctor` reports installed dependency versions and parses the configuration without downloading data. `variables` lists all configured mappings. See [current status and support scope](#current-status-and-support-scope) for the variables checked against real data.
 
 ### 2. Prepare a configuration
 
@@ -93,6 +95,17 @@ Edit `output_root`, `variables`, `start` / `end`, and `bbox` as needed:
 
 See [`config/pressure.example.yaml`](config/pressure.example.yaml) for a pressure-level example. It selects 1000, 850, and 500 hPa; you can choose other supported levels as needed.
 
+**Extending the six-hour example to a full month**
+
+For the small area in the examples, keep the start time, set `end` to `'2024-02-01T00:00:00Z'`, and adjust `segment_hours` for the product.
+
+| January 2024 | `segment_hours` | Segments per variable | Reservation with an empty cache |
+| --- | ---: | ---: | ---: |
+| Surface | 744 | 1 | 64 MiB |
+| Pressure levels | 24 | 31 | 1,984 MiB |
+
+The NCSS workflow reserves cache space per variable and month. Keeping six-hour segments requires 124 × 64 = 7,936 MiB with an empty cache, exceeding the default `raw_cache_mb: 4096` before any data transfer. The table uses the per-response limit of `max_response_mb: 64`. For larger areas, check that each response fits this limit. Include all returned pressure levels in the estimate. For a quick trial, keep the original six-hour configuration.
+
 ### 3. Download and check progress
 
 Create and review the plan, then start a low-frequency download:
@@ -102,17 +115,21 @@ era5grits plan --config config/my_surface.yaml
 era5grits download --config config/my_surface.yaml
 ```
 
-Check progress from another terminal. This reads local records and does not access the network:
+To check progress offline, open another terminal in the same directory and activate the virtual environment.
 
 ```sh
 era5grits status --config config/my_surface.yaml
 ```
 
+For a saved plan, `counts` and `units` show progress and the state of each product. Look at `latest_run` and `process_report` for the last run and why it stopped. A top-level status of `complete` means all planned products have matching registrations and receipts. This check does not detect live processes or recalculate chunk hashes.
+
+When `cooldown.active` is true, `cooldown.not_before_utc` gives the earliest retry time. All routes using the same `output_root` share a cooldown record that survives restarts. The `download` command waits automatically. When switching to a whole-file route, let the cooldown expire before starting `process` to avoid hitting its 30-minute no-progress limit.
+
 **`download` supports only `download_route: ncss` with `workers: 1`. Defaults:**
 
 - Wait at least 60 seconds after processing each successful source asset.
 - On HTTP 429, save progress and cool down for at least 2, 4, then 8 hours before resuming. The command resumes automatically up to three times by default and honors a longer server `Retry-After`. After another rate limit, it saves the next cooldown deadline and exits.
-- Rerunning the same command reuses completed products and validated source files. A shared cooldown remains in effect after restart; the automatic pause count starts over in a new command.
+- Rerunning the same command reuses completed products and validated source files. The automatic pause count starts over with each new command.
 - An incomplete NCSS dynamic-subset response usually has to be requested again. Task recovery and product reuse do not imply byte-range resumption for NCSS.
 
 You can set the interval and pause limit explicitly:
@@ -142,9 +159,11 @@ with open_cube(
     print(cube)
 ```
 
-Complete time coverage is required by default. Pass `allow_partial=True` to inspect partial coverage. Reading an existing Cube does not require access to NCAR.
+Complete hourly coverage is required by default. If each time-dependent variable has data within the requested interval, pass `allow_partial=True` to fill missing hours with NaN. Inspect the gaps in `cube.attrs["coverage"]`. For overlapping products of the same variable, select the intended records with `unit_ids`. Reading an existing Cube does not require access to NCAR.
 
-ERA5-GRiTS also provides `create_boundary_mask()` for vector boundaries and `extract_stations_csv()` for station extraction. A station CSV must contain `station_id,longitude,latitude` in WGS84. See the [spatial access guide](docs/SPATIAL_ACCESS_ZH.md) for examples. Users are responsible for checking boundary data sources, versions, CRS, and licenses.
+`coverage` counts time coordinates. A missing Zarr data chunk may read as NaN even with a complete time axis. When transferring an archive, verify file sizes and SHA-256 hashes against `products/<unit_id>.json`. The processing pipeline performs this check before reusing a product.
+
+ERA5-GRiTS also provides `create_boundary_mask()` for vector boundaries and `extract_stations_csv()` for station extraction. A station CSV must contain `station_id,longitude,latitude` in WGS84. Station export accepts time-dependent variables only. Read the two-dimensional static field `lsm` directly from the Cube. See the [spatial access guide](docs/SPATIAL_ACCESS_ZH.md) for examples. Check the boundary data source, version, CRS, and license before use.
 
 ## Data routes: NCAR, S3, and AWS regions
 
@@ -157,27 +176,35 @@ ECMWF produces ERA5, and NSF NCAR GDEX curates and distributes the products used
 | `osdf` | Access a complete global NCAR archive file through OSDF and crop it locally | `plan` + `process` |
 | `s3` | Download a complete global archive file from the public `s3://nsf-ncar-era5` bucket and crop it locally | `plan` + `process` |
 
-Whole-file routes are useful for targeted recovery. Even for a small region, they transfer the corresponding global source file, so review the planned file sizes first. After changing the route, use:
+Whole-file routes transfer global files even for a small region. Set `download_route` to `gdex`, `osdf`, or `s3` and keep `workers: 1`. Run `plan` first and follow the printed path to review the file sizes in the monthly plans before running `process`.
 
 ```sh
 era5grits plan --config config/my_surface.yaml
-era5grits process --config config/my_surface.yaml --max-attempts 1 --stop-on-rate-limit --stop-on-failure
+era5grits process --config config/my_surface.yaml --max-attempts 1
 ```
 
-`process` saves state and exits on rate limits; it does not provide the outer automatic wait loop used by `download`. Byte-range resumption for whole files depends on source support and verifiable object identity. The current accumulated forecast product `lsp` requires a whole-file route and cannot use NCSS.
+`--max-attempts 1` limits the scheduler to one attempt per source file. The job may continue with other files after a failure. Check `status` for gaps. Whole-file routes reject the NCSS-only flags `--stop-on-rate-limit` and `--stop-on-failure` and do not have the automatic wait-and-resume loop of `download`. Byte-range resumption requires source support and verifiable object identity.
 
-**`s3://nsf-ncar-era5` distributes the same public NCAR dataset; AWS `us-west-2` is its storage region, not a separate ERA5 data source.** Reading S3 locally and reading it from a cloud host in the same region differ in compute location and transfer path. This project currently crops data locally and does not create EC2, EBS, or other paid cloud resources or run cloud-side cropping. See the [AWS data registry](https://registry.opendata.aws/nsf-ncar-era5/).
+With `stream_bulk: true` on S3, reaching the transfer budget can leave a complete source file and its receipt on disk before cropping starts. Keep both files and rerun `process` with the same configuration to verify and reuse matching inputs. Check `status` to confirm the regional product is complete.
+
+**`s3://nsf-ncar-era5` distributes the same public NCAR dataset. AWS `us-west-2` is its storage region.** Reading S3 locally and reading it from a cloud host in the same region differ in compute location and transfer path. This project currently crops data locally and does not create EC2, EBS, or other paid cloud resources or run cloud-side cropping. See the [AWS data registry](https://registry.opendata.aws/nsf-ncar-era5/).
 
 Do not assume files from different routes have identical bytes based only on the dataset name. Verify source object versions and SHA-256 hashes for original files. NCSS returns a server-generated subset, so compare decoded coordinates, times, levels, units, missing values, and data values instead.
 
 ## Current status and support scope
 
-The current release is **`0.1.0b1` (Beta)**. See [GitHub Releases](https://github.com/ottoKae/ERA5-GRiTS/releases).
+**Release candidate `1.0.0rc1`** covers the eight validated variables listed below. Published versions and assets are available on [GitHub Releases](https://github.com/ottoKae/ERA5-GRiTS/releases).
+
+**Changes since Beta**
+
+Before publishing a product, the pipeline checks the requested grid and retains the input if rows or columns are missing. Combining products for the same variable raises an error on conflicting units without converting values. Unit IDs are unchanged. After a `region` label change, `status` recognizes reused products by unit ID.
 
 | Area | Validation and limits |
 | --- | --- |
-| Surface, pressure-level, vertically integrated, and static fields | Representative ERA5 samples have been processed and checked; this does not mean every variable or month has been validated. |
-| Forecast fields | A representative `lsp` sample is available; other forecast variables and mean/extreme semantics have not completed validation. |
+| Surface and pressure-level analyses | Validated hourly NCSS samples for surface fields `t2m, d2m, u10, v10` and pressure-level fields `t, q`. Levels are selected in hPa using the returned coordinates. The sample covered all 37 levels. |
+| Vertically integrated and static fields | Validated NCSS samples for hourly `viwve` and two-dimensional static `lsm`. The land–sea mask retains its original fractional values. |
+| Other analysis fields | Mappings exist for `sp, msl, u, v, z, r, clwc, ciwc`. Individual validation against real files is pending. |
+| Forecasts (experimental) | `lsp` requires a whole-file route. Only the S3 sample for the hour ending at 00 UTC on 2017-01-01 was checked value by value. Plans spanning multiple files can assign the same hours twice. Avoid daily or monthly production runs. Total precipitation (`tp`), mean rates, extremes, and instantaneous forecasts remain unverified. |
 | Cube reading, read-only status, and station CSV | Checked against real local archives. |
 | Vector boundary masks | Synthetic geometries and a public geoBoundaries Henan sample have been checked with projected GeoPackages, UTF-8 Shapefiles, and CRS transformations. The sample is not an authoritative administrative boundary. |
 | Platforms and installation | At Beta release, Windows and Ubuntu Linux on Python 3.12 each passed 153 offline tests and packaging/install checks. See [dual-platform CI](https://github.com/ottoKae/ERA5-GRiTS/actions/runs/48234714693). macOS has not been included in CI or separately validated. |
@@ -187,10 +214,11 @@ The software provides regional grid selection, source and value checks, verifiab
 
 ## Run local tests
 
-Install the `dev` extra for development and testing. Use a dedicated temporary directory for each test run; pytest clears that directory:
+Install the `dev` extra for development and testing. Create the parent directory first and use a separate `--basetemp` for each run. Pytest clears that directory.
 
 ```sh
 python -m pip install -e ".[dev,spatial]"
+python -c "from pathlib import Path; Path('.tmp/tests/era5grits').mkdir(parents=True, exist_ok=True)"
 python -m pytest -p no:cacheprovider --basetemp .tmp/tests/era5grits/run1
 ```
 

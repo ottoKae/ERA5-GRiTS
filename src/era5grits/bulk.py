@@ -4,7 +4,7 @@ import shutil
 
 from .config import VARIABLES
 from .cube import build_cube, build_forecast_cube
-from .storage import file_sha256, product_manifest, reusable_product, unit_identity
+from .storage import file_sha256, product_manifest, read_completion, reusable_product, unit_identity
 
 
 def prepare_subset(asset, config, transport, *, budget):
@@ -48,6 +48,7 @@ def prepare_subset_from_receipt(asset, config, receipt, *, budget):
         manifest = json.loads(manifest_path.read_text(encoding='utf-8'))
         if manifest['identity'] != identity or product_manifest(destination) != manifest['files']:
             raise ValueError(f'Subset checkpoint identity/hash mismatch: {destination}')
+        read_completion(destination / '.complete.json', identity)
         release_global(root, manifest['receipt']['source_download'], subset_id)
         return manifest['receipt']
 
@@ -55,7 +56,7 @@ def prepare_subset_from_receipt(asset, config, receipt, *, budget):
     provenance = {'source_download': receipt, 'subset_identity': identity}
     marker = destination / '.complete.json'
     if marker.exists():
-        if json.loads(marker.read_text(encoding='utf-8'))['provenance'] != provenance:
+        if read_completion(marker, identity)['provenance'] != provenance:
             raise ValueError(f'Existing subset provenance differs: {destination}')
     else:
         builder = build_forecast_cube if config.product == 'forecast_accumulated' else build_cube
@@ -82,6 +83,7 @@ def reusable_subset(asset, config):
     manifest = json.loads(manifest_path.read_text(encoding='utf-8'))
     if manifest['identity'] != identity or product_manifest(destination) != manifest['files']:
         raise ValueError(f'Subset checkpoint identity/hash mismatch: {destination}')
+    read_completion(destination / '.complete.json', identity)
     return manifest['receipt']
 
 

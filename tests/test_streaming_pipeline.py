@@ -44,6 +44,11 @@ def monthly_server(tmp_path):
     class Handler(BaseHTTPRequestHandler):
         def do_GET(self):
             requests.append(self.path)
+            if self.path == "/jan/once429.nc" and requests.count(self.path) == 1:
+                self.send_response(429)
+                self.send_header("Retry-After", "90")
+                self.end_headers()
+                return
             if self.path.startswith("/feb"):
                 observations.append(bool(list(archive.rglob("20200131T23_20200201T00.zarr/.complete.json"))))
             body = b"retry" if self.path in failing else bodies[self.path.split("/")[1]]
@@ -126,6 +131,30 @@ def test_invariant_is_published_once_and_reused_across_year_ranges(monthly_serve
     manifest = json.loads((root / 'products' / f"{record['unit_id']}.json").read_text())
     assert 'start' not in manifest['identity'] and 'end_exclusive' not in manifest['identity']
     assert manifest['identity']['layout_version'] == 'zarr3-zstd5-static-1'
+
+
+@pytest.mark.parametrize("route", ["ncss", "gdex"])
+def test_missing_grid_edge_keeps_input_and_blocks_publication(bulk_server, tmp_path, monkeypatch, route):
+    base, bodies, sizes, _ = bulk_server
+    root = tmp_path / "archive"
+    config = make_config(root, download_route=route, end="2020-01-01T01:00:00Z",
+                         bbox=(100.25, 30, 100.75, 30.25))
+    asset = hourly_asset(base + "/0.nc", config.start, config.end).model_copy(
+        update={"file_name": "0.nc", "size_bytes": sizes["/0.nc"]})
+    monkeypatch.setattr(pipeline, "discover", lambda _: [asset])
+
+    # The source ends at 100.5 E and lacks the third requested column.
+    with pytest.raises(ValueError, match="Grid coverage mismatch"):
+        pipeline.process(config)
+    assert not (root / "catalog.parquet").exists()
+    assert not list(root.rglob(".complete.json"))
+    assert (root / "raw" / asset.asset_id / asset.file_name).read_bytes() == bodies["/0.nc"]
+
+    complete = config.model_copy(update={"bbox": (100, 30, 100.5, 30.25)})
+    record, = pipeline.process(complete)["products"]
+    with xr.open_zarr(root / record["path"], consolidated=False) as cube:
+        np.testing.assert_array_equal(cube.global_row.values, [239, 240])
+        np.testing.assert_array_equal(cube.global_col.values, [400, 401, 402])
 
 
 def test_month_manifest_and_publication_precede_next_month(monthly_server, monkeypatch):

@@ -8,7 +8,7 @@ from researchdatahub.core.models import SourceAsset
 
 from .config import Config, VARIABLES
 from .pipeline import month_windows
-from .storage import unit_identity
+from .storage import grid_size_matches, unit_identity
 
 
 def status(config: Config) -> dict:
@@ -41,12 +41,14 @@ def status(config: Config) -> dict:
     states = []
     for variable, start, end, assets in planned:
         product = VARIABLES[variable][3]
-        key = (config.region, variable, product, None, None) if product == "invariant" else (
-            config.region, variable, product, _time_key(start.isoformat()), _time_key(end.isoformat()))
+        key = (variable, product, None, None) if product == "invariant" else (
+            variable, product, _time_key(start.isoformat()), _time_key(end.isoformat()))
         selected = [asset for asset in assets
                     if asset.metadata.extensions["rda.variable_names"][0] == variable]
         expected_id, identity = unit_identity(config, variable, start, end, selected)
-        candidates = by_unit.get(key, [])
+        # A reused unit keeps its original region label in the catalogue.
+        candidates = [record for record in by_unit.get(key, [])
+                      if record.get("region") == config.region or record.get("unit_id") == expected_id]
         matches = [record for record in candidates if record.get("unit_id") == expected_id]
         if len(candidates) > 1:
             state = "ambiguous_product"
@@ -54,7 +56,7 @@ def status(config: Config) -> dict:
             state = "registered" if _publication_receipts_exist(root, matches[0], identity) else "registered_receipt_missing"
         elif candidates:
             state = "identity_mismatch"
-        elif _has_partial(root, selected, variable, product, start, end, config):
+        elif _has_partial(config, selected, expected_id, variable, start, end):
             state = "partial"
         elif _unit_failed(process_report, variable, start, end):
             state = "failed"
@@ -103,12 +105,11 @@ def _planned_units(root, plan, config):
 
 
 def _catalog_key(record):
-    region = record.get("region")
     variable = record.get("variable")
     product = record.get("product")
     if product == "invariant":
-        return region, variable, product, None, None
-    return region, variable, product, _time_key(record.get("start")), _time_key(record.get("end_exclusive"))
+        return variable, product, None, None
+    return variable, product, _time_key(record.get("start")), _time_key(record.get("end_exclusive"))
 
 
 def _time_key(value):
@@ -130,23 +131,25 @@ def _publication_receipts_exist(root, record, identity):
     manifest_data = json.loads(manifest.read_text(encoding="utf-8"))
     return (
         marker_data.get("provenance", {}).get("unit_identity") == identity
+        and grid_size_matches(marker_data, identity["grid"])
         and manifest_data.get("identity") == identity
         and manifest_data.get("record", {}).get("unit_id") == record.get("unit_id")
         and manifest_data.get("record", {}).get("path") == record.get("path")
     )
 
 
-def _has_partial(root, assets, variable, product, start, end, config):
+def _has_partial(config, assets, expected_id, variable, start, end):
+    root = config.output_root
     for asset in assets:
         directory = root / "raw" / asset.asset_id
         if directory.is_dir() and any(path.is_file() and ".part" in path.name
                                       for path in directory.iterdir()):
             return True
-    period = "static" if product == "invariant" else f"{start:%Y%m%dT%H}_{end:%Y%m%dT%H}"
-    staging = root / "products"
-    if staging.is_dir() and any(staging.glob(f"*/{variable}/{period}.zarr*")):
+    period = "static" if config.product == "invariant" else f"{start:%Y%m%dT%H}_{end:%Y%m%dT%H}"
+    staging = root / "products" / expected_id / variable
+    if staging.is_dir() and any(staging.glob(f"{period}.zarr*")):
         return True
-    legacy = root / config.region / product / config.request_id / variable
+    legacy = root / config.region / config.product / config.request_id / variable
     return legacy.is_dir() and any(legacy.glob(f"{period}.zarr*"))
 
 

@@ -122,6 +122,9 @@ def open_cube(
                     f"Incomplete {variable!r} coverage: missing {len(missing)} of {len(expected)} hours; "
                     f"first missing={missing[:3].tolist()}. Pass allow_partial=True to inspect partial data."
                 )
+            units = {str(part[variable].attrs.get("units", "")).strip() for part in parts}
+            if len(units) > 1:
+                raise ValueError(f"Conflicting units for {variable!r}: {sorted(units)}")
             combined = xr.concat(
                 parts, dim="time", data_vars="minimal", coords="minimal", compat="equals",
                 join="exact", combine_attrs="drop_conflicts",

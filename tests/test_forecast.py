@@ -35,6 +35,7 @@ def test_forecast_valid_time_keeps_run_step_and_hour_bounds(tmp_path):
     summary = build_forecast_cube(
         [source], tmp_path / "cube.zarr", variable="lsp", source_variable="LSP",
         start=start, end=start + timedelta(hours=1), bbox=(-0.25, 0, 0.25, 0.5),
+        provenance={"unit_identity": {"grid": {"rows": [358, 360], "columns": [0, 1, 1439]}}},
     )
     with xr.open_zarr(tmp_path / "cube.zarr", consolidated=False, chunks=None) as cube:
         expected = original[0, 5, ::-1, :][:, [2, 0, 1]]
@@ -76,6 +77,19 @@ def test_forecast_full_day_uses_prior_and_current_06_18_runs(tmp_path):
         np.testing.assert_array_equal(cube.time_bounds.values[:, 0], cube.time.values - np.timedelta64(1, "h"))
         assert cube.attrs["temporal_semantics"] == "forecast_accumulation_since_previous_post_processing"
     assert summary["dimensions"]["time"] == 24
+
+
+def test_forecast_subset_rejects_missing_grid_row(tmp_path):
+    source = tmp_path / "forecast.nc"
+    write_forecast(source, ("2023-12-31T18",), lat=(0, 0.25))
+    start = datetime(2024, 1, 1, tzinfo=UTC)
+    with pytest.raises(ValueError, match="Grid coverage mismatch"):
+        build_forecast_cube(
+            [source], tmp_path / "subset.zarr", variable="LSP", source_variable="LSP",
+            start=start, end=start + timedelta(hours=1), bbox=(-0.25, 0, 0.25, 0.5),
+            provenance={"subset_identity": {"grid": {"rows": [358, 360], "columns": [0, 1, 1439]}}},
+        )
+    assert not (tmp_path / "subset.zarr").exists()
 
 
 def test_forecast_duplicate_valid_times_are_rejected(tmp_path):

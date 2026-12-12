@@ -26,7 +26,7 @@ from .bulk import (
     prepare_subset, prepare_subset_from_receipt, release_global, release_subsets,
     reusable_subset, reserve_pipeline_cache,
 )
-from .storage import unit_identity, reusable_product, product_manifest, reserve_cache
+from .storage import unit_identity, reusable_product, product_manifest, read_completion, reserve_cache
 
 
 def plan(config: Config) -> dict:
@@ -353,7 +353,7 @@ def publish_unit(config: Config, variable: str, start: datetime, end: datetime,
     }
     marker = destination / ".complete.json"
     if marker.exists():
-        summary = json.loads(marker.read_text(encoding="utf-8"))
+        summary = read_completion(marker, identity if unit is not None else None)
         matches = (summary["provenance"].get("unit_identity") == identity if unit is not None
                    else summary["provenance"] == provenance)
         if not matches:
