@@ -135,6 +135,7 @@ def build_cube(
             global_row=("latitude", np.rint((90 - cube.latitude.values) * 4).astype("int32")),
             global_col=("longitude", np.rint((cube.longitude.values % 360) * 4).astype("int32")),
         ).chunk(chunks)
+        _check_requested_grid(cube, provenance)
         cube.global_row.attrs["definition"] = "zero-based; latitude=90-row*0.25; 721 rows"
         cube.global_col.attrs["definition"] = "zero-based; longitude=(col*0.25)%360; 1440 columns"
         # NetCDF packing metadata must not encode already-decoded values again.
@@ -399,6 +400,7 @@ def build_forecast_cube(
             "bounds": np.array([0, 1], dtype="int8"),
         },
     )
+    _check_requested_grid(cube, provenance)
     cube.time.attrs.update(standard_name="time", axis="T", bounds="time_bounds")
     cube.forecast_reference_time.attrs.update(standard_name="forecast_reference_time")
     cube.forecast_period.attrs.update(standard_name="forecast_period", units="h")
@@ -469,6 +471,23 @@ def build_forecast_cube(
                                             encoding="utf-8")
     staging.rename(destination)
     return summary
+
+
+def _check_requested_grid(cube, provenance):
+    if not provenance:
+        return
+    identity = provenance.get("unit_identity") or provenance.get("subset_identity")
+    if identity is None:
+        return
+    grid = identity["grid"]
+    first, last = grid["rows"]
+    # Global column IDs wrap at Greenwich, while the identity stores them sorted.
+    if (not np.array_equal(cube.global_row.values, np.arange(first, last + 1))
+            or not np.array_equal(np.sort(cube.global_col.values), grid["columns"])):
+        raise ValueError(
+            f"Grid coverage mismatch: expected {last - first + 1} x {len(grid['columns'])} "
+            f"grid points, got {cube.sizes['latitude']} x {cube.sizes['longitude']}"
+        )
 
 
 def _hour(value: datetime) -> np.datetime64:

@@ -1,3 +1,8 @@
+include README_EN.md
+include assets/logo.svg
+include config/surface.example.yaml
+include config/pressure.example.yaml
+include docs/SPATIAL_ACCESS_ZH.md
 include tests/conftest.py
 include tests/fixtures/README.md
 include tests/fixtures/henan_geoboundaries_china_adm1_2019.geojson

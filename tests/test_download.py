@@ -1,14 +1,17 @@
 """Automatic cooldown uses local state; HTTP integration stays on localhost."""
 
 from datetime import UTC, datetime
+from functools import partial
 import json
 from types import SimpleNamespace
 
 import pytest
 
 from era5grits import download as operation, pipeline
+from era5grits.cli import main as cli_main
+from era5grits.local_status import status
 from test_config_pipeline import make_config, hourly_asset
-from test_transfer_budget import budget_server  # noqa: F401
+from test_transfer_budget import budget_server, Clock  # noqa: F401
 from test_streaming_pipeline import monthly_server, unit_asset  # noqa: F401
 
 
@@ -97,6 +100,37 @@ def test_real_429_has_one_transport_attempt(budget_server, tmp_path, monkeypatch
     result = operation.download(config, max_rate_limit_pauses=0)
     assert result["pause_reason"] == "http_rate_limited"
     assert requests == {"/cooldown": 1}
+
+
+def test_cli_resumes_after_retry_after_and_reuses_product(monthly_server, tmp_path, monkeypatch):
+    base, root, requests, _, _ = monthly_server
+    config = make_config(root, start="2020-01-31T23:00:00Z", end="2020-02-01T00:00:00Z")
+    path = tmp_path / "config.yaml"
+    path.write_text(config.model_dump_json(), encoding="utf-8")
+    asset = hourly_asset(base + "/jan/once429.nc", start=config.start, end=config.end)
+    monkeypatch.setattr(pipeline, "discover", lambda c: [asset])
+    clock = Clock()
+    waits = []
+
+    def wait(seconds):
+        assert requests == ["/jan/once429.nc"]
+        state = json.loads((root / "metadata/ncar/ncss-cooldown.json").read_text(encoding="utf-8"))
+        assert state["error_code"] == "http_rate_limited"
+        waits.append(seconds)
+        clock.sleep(seconds)
+
+    monkeypatch.setattr(operation, "time", SimpleNamespace(time=clock, sleep=wait))
+    monkeypatch.setattr(pipeline, "TransferScheduler", partial(
+        pipeline.TransferScheduler, clock=clock, wall_clock=clock, sleep=clock.sleep))
+    args = ["download", "--config", str(path), "--rate-limit-cooldown-seconds", "60",
+            "--success-interval-seconds", "1", "--max-rate-limit-pauses", "1"]
+    assert cli_main(args) == 0
+    assert sum(waits) == 90
+    published = status(config)
+    assert published["counts"] == {"registered": 1}
+    assert cli_main(args) == 0
+    assert status(config)["units"] == published["units"]
+    assert requests == ["/jan/once429.nc"] * 2
 
 
 def test_real_publication_and_offline_reuse(monthly_server, monkeypatch):
