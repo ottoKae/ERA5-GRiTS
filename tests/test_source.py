@@ -1,12 +1,13 @@
-"""Check ERA5's NCSS time-boundary adaptation around the upstream network boundary."""
+"""Check NCSS and whole-file time boundaries at the RDH adapter."""
 
+from datetime import UTC, datetime, timedelta
 from urllib.parse import parse_qs, urlencode, urlsplit
 
 import pytest
 from researchdatahub.core.models import SourceAsset
-from researchdatahub.sources.ncar import NCARAdapter
+from researchdatahub.sources.ncar import NCARAdapter, RdaFileListFile
 
-from era5grits.source import discover
+from era5grits.source import PaginatedCatalog, discover
 from test_config_pipeline import hourly_asset, make_config
 
 
@@ -44,3 +45,51 @@ def test_discovery_rejects_missing_requested_variable(tmp_path, monkeypatch):
     monkeypatch.setattr(NCARAdapter, "discover_assets", lambda self, request: (upstream,))
     with pytest.raises(ValueError, match="missing variables.*d2m"):
         discover(make_config(tmp_path, variables=["t2m", "d2m"]))
+
+
+def install_lsp_catalog(monkeypatch, sizes=None):
+    sizes = sizes or {}
+    files = {}
+    for start, end in [
+        ("20161216", "20170101"), ("20170101", "20170116"), ("20170116", "20170201"),
+        ("20200216", "20200301"), ("20200301", "20200316"),
+    ]:
+        name = f"e5.oper.fc.sfc.accumu.128_142_lsp.ll025sc.{start}06_{end}06.nc"
+        path = f"/d633000/e5.oper.fc.sfc.accumu/{start[:6]}/{name}"
+        files[start] = RdaFileListFile(
+            file_name=name, url=f"https://data.gdex.ucar.edu{path}", data_path=path,
+            size_bytes=sizes.get(start, 1000), data_format="NetCDF", date_archived=None,
+            gindex=35, raw={},
+        )
+
+    def list_files(self, dsid, gindex, year, *, timeout_seconds):
+        assert (dsid, gindex) == ("d633000", 35)
+        return [entry for key, entry in files.items() if key.startswith(str(year))]
+
+    monkeypatch.setattr(PaginatedCatalog, "list_file_list", list_files)
+    monkeypatch.setattr(PaginatedCatalog, "dataset_license", lambda self, dsid: "CC-BY-4.0")
+    return files
+
+
+@pytest.mark.parametrize("day,first,stop,expected", [
+    ("2017-01-01", 0, 1, [("20161216", 0, 1)]),
+    ("2017-01-01", 6, 7, [("20161216", 6, 7)]),
+    ("2017-01-01", 6, 8, [("20161216", 6, 7), ("20170101", 7, 8)]),
+    ("2017-01-01", 7, 8, [("20170101", 7, 8)]),
+    ("2017-01-01", 0, 24, [("20161216", 0, 7), ("20170101", 7, 24)]),
+    ("2017-01-01", -1, 8, [("20161216", -1, 7), ("20170101", 7, 8)]),
+    ("2017-01-16", 6, 8, [("20170101", 6, 7), ("20170116", 7, 8)]),
+    ("2020-03-01", -24, 8, [("20200216", -24, 7), ("20200301", 7, 8)]),
+])
+def test_lsp_valid_hours_at_file_boundaries(tmp_path, monkeypatch, day, first, stop, expected):
+    files = install_lsp_catalog(monkeypatch)
+    midnight = datetime.fromisoformat(day).replace(tzinfo=UTC)
+    config = make_config(
+        tmp_path, product="forecast_accumulated", variables=["lsp"], download_route="s3",
+        start=midnight + timedelta(hours=first), end=midnight + timedelta(hours=stop),
+    )
+    assets = discover(config)
+    assert [(a.file_name, a.time_slice.start, a.time_slice.end) for a in assets] == [
+        (files[key].file_name, midnight + timedelta(hours=lo), midnight + timedelta(hours=hi))
+        for key, lo, hi in expected
+    ]

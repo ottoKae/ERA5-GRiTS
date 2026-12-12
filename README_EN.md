@@ -204,7 +204,7 @@ Before publishing a product, the pipeline checks the requested grid and retains 
 | Surface and pressure-level analyses | Validated hourly NCSS samples for surface fields `t2m, d2m, u10, v10` and pressure-level fields `t, q`. Levels are selected in hPa using the returned coordinates. The sample covered all 37 levels. |
 | Vertically integrated and static fields | Validated NCSS samples for hourly `viwve` and two-dimensional static `lsm`. The land–sea mask retains its original fractional values. |
 | Other analysis fields | Mappings exist for `sp, msl, u, v, z, r, clwc, ciwc`. Individual validation against real files is pending. |
-| Forecasts (experimental) | `lsp` requires a whole-file route. Only the S3 sample for the hour ending at 00 UTC on 2017-01-01 was checked value by value. Plans spanning multiple files can assign the same hours twice. Avoid daily or monthly production runs. Total precipitation (`tp`), mean rates, extremes, and instantaneous forecasts remain unverified. |
+| Forecasts (experimental) | `lsp` requires a whole-file route. Only the S3 sample for the hour ending at 00 UTC on 2017-01-01 was checked value by value. Cross-file plans in `v1.0.0` can assign the same hours twice. See the recovery steps below. Total precipitation (`tp`), mean rates, extremes, and instantaneous forecasts remain unverified. |
 | Cube reading, read-only status, and station CSV | Checked against real local archives. |
 | Vector boundary masks | Synthetic geometries and a public geoBoundaries Henan sample have been checked with projected GeoPackages, UTF-8 Shapefiles, and CRS transformations. The sample is not an authoritative administrative boundary. |
 | Windows and Linux | Windows and Ubuntu Linux on Python 3.12 each passed 162 offline tests and packaging checks in [1.0.0 CI](https://github.com/ottoKae/ERA5-GRiTS/actions/runs/48925240623). See [CI results by commit](https://github.com/ottoKae/ERA5-GRiTS/actions/workflows/tests.yml). |
@@ -212,6 +212,12 @@ Before publishing a product, the pipeline checks the requested grid and retains 
 | Coverage and data sources | The full nine-year archive and all 224 planned items are not complete. The current workflow uses public NCAR sources; CDS is not integrated. |
 
 The software provides regional grid selection, source and value checks, verifiable cache reuse, rate-limit pauses, and offline extraction. Public-service rate limits and network variability still affect downloads. An HTTP 429 response does not establish a fixed per-user quota or rate-limit window. During operation, the software monitors free disk space and requests a stop when it falls below the reserve threshold.
+
+### Recover an older LSP plan
+
+On a file boundary, 06 UTC belongs to the earlier file and 07 UTC onward to the next one. The fix is on `main`. The published `v1.0.0` tag and packages retain the old behavior. To try the fix, replace `--branch v1.0.0` with `--branch main` in the installation instructions and install from source. A full day and interrupted transfers were tested with two synthetic files. Avoid daily or monthly production runs until the handoff has been checked value by value with two real files.
+
+If `plan` or `process` reports an out-of-range slice, overlap, or gap, keep the original plan and products. Let any cooldown in the original directory expire. Copy the configuration, set `output_root` to a new empty directory, and run `era5grits plan --config config/lsp_retry.yaml` with the new configuration path. Check each month's files, time ranges, and transfer sizes before running `process` as needed. Valid older plans and completed single-hour products remain reusable in the original directory.
 
 ## Run local tests
 

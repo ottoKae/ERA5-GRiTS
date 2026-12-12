@@ -20,7 +20,7 @@ from researchdatahub.transfer.retry import RetryPolicy
 from . import RDH_COMMIT, RDH_URL, __version__
 from .config import Config, VARIABLES
 from .cube import build_cube, build_forecast_cube
-from .source import discover
+from .source import discover, whole_file_window
 from .transfer import RunBudget, ResourceMonitor, TransferScheduler, WholeFileTransferConfig, WholeFileTransport
 from .bulk import (
     prepare_subset, prepare_subset_from_receipt, release_global, release_subsets,
@@ -32,7 +32,13 @@ from .storage import unit_identity, reusable_product, product_manifest, read_com
 def plan(config: Config) -> dict:
     path = config.output_root / "plans" / f"{config.request_id}.json"
     if path.exists():
-        return json.loads(path.read_text(encoding="utf-8"))
+        payload = json.loads(path.read_text(encoding="utf-8"))
+        # A v1.0.0 LSP plan can extend a source 12 hours into the next file.
+        # Check every saved month before starting even the first download.
+        if config.product == "forecast_accumulated":
+            for start, end, assets in planned_months(payload, config.output_root, config):
+                validate_coverage(assets, config.model_copy(update={"start": start, "end": end}))
+        return payload
     units = []
     static_assets = discover(config) if config.product == "invariant" else None
     if static_assets is not None:
@@ -446,8 +452,11 @@ def fetch_asset(asset: SourceAsset, config: Config, transport: HttpTransportAdap
 
 def validate_coverage(assets: list[SourceAsset], config: Config) -> None:
     for variable in config.variables:
-        intervals = sorted((a.time_slice.start, a.time_slice.end) for a in assets
-                           if a.metadata.extensions["rda.variable_names"][0] == variable)
+        selected = [a for a in assets if a.metadata.extensions["rda.variable_names"][0] == variable]
+        if config.product == "forecast_accumulated":
+            _validate_forecast_slices(selected, variable, config)
+            continue
+        intervals = sorted((a.time_slice.start, a.time_slice.end) for a in selected)
         cursor = config.start
         for start, end in intervals:
             if start > cursor:
@@ -458,6 +467,33 @@ def validate_coverage(assets: list[SourceAsset], config: Config) -> None:
             cursor = max(cursor, hour + timedelta(hours=1) if end > hour else end)
         if cursor < config.end:
             raise ValueError(f"NCAR catalogue ends early for {variable}: {cursor.isoformat()}")
+
+
+def _validate_forecast_slices(assets: list[SourceAsset], variable: str, config: Config) -> None:
+    cursor = config.start
+    recovery = "Keep the existing archive and re-plan in a new output_root."
+    assets.sort(key=lambda a: a.time_slice.start)
+    for asset in assets:
+        start, end = asset.time_slice.start, asset.time_slice.end
+        first, stop = whole_file_window(asset.file_name, config.product)
+        if start < max(first, config.start) or end > min(stop, config.end):
+            raise ValueError(
+                f"{variable} slice [{start.isoformat()}, {end.isoformat()}) outside the valid window "
+                f"of {asset.file_name} for this request. {recovery}"
+            )
+        if start != cursor:
+            if start > cursor:
+                problem, lo, hi = "gap", cursor, start
+            else:
+                problem, lo, hi = "overlap", start, min(end, cursor)
+            raise ValueError(
+                f"{variable} {problem} at {asset.file_name} "
+                f"[{lo.isoformat()}, {hi.isoformat()}). {recovery}"
+            )
+        cursor = end
+    if cursor < config.end:
+        last = assets[-1].file_name if assets else "empty plan"
+        raise ValueError(f"{variable} gap after {last} [{cursor.isoformat()}, {config.end.isoformat()}). {recovery}")
 
 
 def month_windows(start: datetime, end: datetime):
