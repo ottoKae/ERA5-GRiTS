@@ -13,7 +13,7 @@
   <a href="#当前状态与支持范围"><img src="https://img.shields.io/badge/version-1.0.0-blue" alt="版本 1.0.0"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-green" alt="MIT 许可证"></a>
   <a href="https://github.com/ottoKae/ERA5-GRiTS/actions"><img src="https://img.shields.io/badge/CI-Windows%20%7C%20Linux-blue" alt="Windows 和 Linux 双平台 CI"></a>
-  <img src="https://img.shields.io/badge/macOS-not%20verified-lightgrey" alt="macOS 尚未单独验证">
+  <a href="https://github.com/ottoKae/ERA5-GRiTS/actions/runs/48927605737"><img src="https://img.shields.io/badge/macOS-15.8.3%20arm64-blue" alt="已单独验证 macOS 15.8.3 arm64、Python 3.12.10"></a>
 </p>
 
 **[English](README_EN.md) · 简体中文**
@@ -203,7 +203,8 @@ S3 启用 `stream_bulk: true` 时，若传输量刚好达到预算，完整原�
 | 预报类（实验性） | `lsp` 仅走整文件路线。S3 跨年样本仅逐值核对了截至 2017-01-01 00 UTC 的一小时累计量。跨文件计划已发现时段重叠，暂勿用于整日或整月生产。总降水 `tp`、均值、极值和预报瞬时量均未验收。 |
 | Cube 读取、只读状态与站点 CSV | 已在真实本地归档上完成检查。 |
 | 矢量边界掩膜 | 已验收合成几何及公开 geoBoundaries 河南样本的投影 GPKG、UTF-8 Shapefile 与 CRS 转换；样本不代表权威行政区划。 |
-| 平台与安装 | Windows 和 Ubuntu Linux（Python 3.12）已在 [RC1 双平台 CI](https://github.com/ottoKae/ERA5-GRiTS/actions/runs/48923475294) 各通过 162 项离线测试及打包安装检查。[查看各提交的 CI 结果](https://github.com/ottoKae/ERA5-GRiTS/actions/workflows/tests.yml)。macOS 尚未纳入 CI 或单独验收。 |
+| Windows 与 Linux | Windows 和 Ubuntu Linux（Python 3.12）在 [1.0.0 双平台 CI](https://github.com/ottoKae/ERA5-GRiTS/actions/runs/48925240623) 各通过 162 项离线测试及打包安装检查。[查看各提交的 CI 结果](https://github.com/ottoKae/ERA5-GRiTS/actions/workflows/tests.yml)。 |
+| macOS | 1.0.0 在 [macOS 15.8.3、Apple Silicon（arm64）、Python 3.12.10](https://github.com/ottoKae/ERA5-GRiTS/actions/runs/48927605737) 单独通过 162 项离线测试，已发布的 wheel 另通过 5 项空间测试。尚未验证 Intel Mac，常规 CI 仍仅运行 Windows 和 Ubuntu。 |
 | 覆盖与数据源 | 九年全量及完整 224 条目尚未完成；当前工作流使用 NCAR 公开源，CDS 尚未接入。 |
 
 软件提供区域格点选择、来源与数值校验、可验证的缓存复用、限流暂停及离线提取。公共服务的限流和公网波动仍会影响下载；HTTP 429 不能据此推定固定的单用户配额或限流窗口。运行期会监测磁盘剩余空间，并在低于预留阈值时请求停止任务。

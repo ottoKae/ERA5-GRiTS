@@ -13,7 +13,7 @@
   <a href="#current-status-and-support-scope"><img src="https://img.shields.io/badge/version-1.0.0-blue" alt="Version 1.0.0"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-green" alt="MIT License"></a>
   <a href="https://github.com/ottoKae/ERA5-GRiTS/actions"><img src="https://img.shields.io/badge/CI-Windows%20%7C%20Linux-blue" alt="Windows and Linux CI"></a>
-  <img src="https://img.shields.io/badge/macOS-not%20verified-lightgrey" alt="macOS not individually verified">
+  <a href="https://github.com/ottoKae/ERA5-GRiTS/actions/runs/48927605737"><img src="https://img.shields.io/badge/macOS-15.8.3%20arm64-blue" alt="Tested separately on macOS 15.8.3 arm64 with Python 3.12.10"></a>
 </p>
 
 **English · [简体中文](README.md)**
@@ -207,7 +207,8 @@ Before publishing a product, the pipeline checks the requested grid and retains 
 | Forecasts (experimental) | `lsp` requires a whole-file route. Only the S3 sample for the hour ending at 00 UTC on 2017-01-01 was checked value by value. Plans spanning multiple files can assign the same hours twice. Avoid daily or monthly production runs. Total precipitation (`tp`), mean rates, extremes, and instantaneous forecasts remain unverified. |
 | Cube reading, read-only status, and station CSV | Checked against real local archives. |
 | Vector boundary masks | Synthetic geometries and a public geoBoundaries Henan sample have been checked with projected GeoPackages, UTF-8 Shapefiles, and CRS transformations. The sample is not an authoritative administrative boundary. |
-| Platforms and installation | Windows and Ubuntu Linux on Python 3.12 each passed 162 offline tests and packaging checks in [RC1 CI](https://github.com/ottoKae/ERA5-GRiTS/actions/runs/48923475294). See [CI results by commit](https://github.com/ottoKae/ERA5-GRiTS/actions/workflows/tests.yml). macOS has not been included in CI or separately validated. |
+| Windows and Linux | Windows and Ubuntu Linux on Python 3.12 each passed 162 offline tests and packaging checks in [1.0.0 CI](https://github.com/ottoKae/ERA5-GRiTS/actions/runs/48925240623). See [CI results by commit](https://github.com/ottoKae/ERA5-GRiTS/actions/workflows/tests.yml). |
+| macOS | Version 1.0.0 passed 162 offline tests in a [separate run on macOS 15.8.3, Apple Silicon (arm64), Python 3.12.10](https://github.com/ottoKae/ERA5-GRiTS/actions/runs/48927605737). The published wheel also passed five spatial tests. Intel Macs remain unverified. Routine CI covers Windows and Ubuntu. |
 | Coverage and data sources | The full nine-year archive and all 224 planned items are not complete. The current workflow uses public NCAR sources; CDS is not integrated. |
 
 The software provides regional grid selection, source and value checks, verifiable cache reuse, rate-limit pauses, and offline extraction. Public-service rate limits and network variability still affect downloads. An HTTP 429 response does not establish a fixed per-user quota or rate-limit window. During operation, the software monitors free disk space and requests a stop when it falls below the reserve threshold.
