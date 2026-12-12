@@ -132,6 +132,18 @@ def discover(config: Config) -> list[SourceAsset]:
     return assets
 
 
+def whole_file_window(file_name: str, product: str) -> tuple[datetime, datetime]:
+    """Return the half-open interval of valid hours covered by an NCAR file."""
+    stamp = re.search(r'\.(\d{10})_(\d{10})\.', file_name)
+    if stamp is None:
+        raise MetadataError(f'Incomplete whole-file catalogue entry: {file_name}')
+    first, last = (datetime.strptime(t, '%Y%m%d%H').replace(tzinfo=UTC) for t in stamp.groups())
+    if product == 'forecast_accumulated':
+        # LSP starts at step 1. The next file's 06 UTC run owns 07 UTC onward.
+        first += timedelta(hours=1)
+    return first, last + timedelta(hours=1)
+
+
 def discover_whole_files(config, request, catalog, source_config):
     """Feed frozen, explicitly selected source files into RDH's whole-file branch."""
     selected = {}
@@ -144,14 +156,9 @@ def discover_whole_files(config, request, catalog, source_config):
                 variables = [v for v in config.variables if VARIABLES[v][1] + '.' in entry.file_name]
                 if not variables:
                     continue
-                stamp = re.search(r'\.(\d{10})_(\d{10})\.', entry.file_name)
-                if stamp is None or not entry.data_path or entry.size_bytes <= 0:
+                if not entry.data_path or entry.size_bytes <= 0:
                     raise MetadataError(f'Incomplete whole-file catalogue entry: {entry.file_name}')
-                first, last = (datetime.strptime(t, '%Y%m%d%H').replace(tzinfo=UTC) for t in stamp.groups())
-                if config.product == 'forecast_accumulated':
-                    first, last = first + timedelta(hours=1), last + timedelta(hours=13)
-                else:
-                    last += timedelta(hours=1)
+                first, last = whole_file_window(entry.file_name, config.product)
                 start, end = max(first, request.metadata.temporal_coverage.start), min(
                     last, request.metadata.temporal_coverage.end)
                 if start >= end:
