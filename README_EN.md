@@ -10,7 +10,7 @@
 
 <p align="center">
   <a href="#quick-start"><img src="https://img.shields.io/badge/Python-3.12%2B-3776AB?logo=python&amp;logoColor=white" alt="Python 3.12 or later"></a>
-  <a href="#current-status-and-support-scope"><img src="https://img.shields.io/badge/version-1.0.0rc1-orange" alt="Release candidate 1.0.0rc1"></a>
+  <a href="#current-status-and-support-scope"><img src="https://img.shields.io/badge/version-1.0.0-blue" alt="Version 1.0.0"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-green" alt="MIT License"></a>
   <a href="https://github.com/ottoKae/ERA5-GRiTS/actions"><img src="https://img.shields.io/badge/CI-Windows%20%7C%20Linux-blue" alt="Windows and Linux CI"></a>
   <img src="https://img.shields.io/badge/macOS-not%20verified-lightgrey" alt="macOS not individually verified">
@@ -22,20 +22,20 @@
 
 We thank the ResearchDataHub authors and contributors for providing NCAR data discovery and HTTP transfer capabilities. ERA5-GRiTS calls RDH at runtime and adds ERA5-specific scientific processing, product reuse, and local analysis interfaces. See [third-party acknowledgements](THIRD_PARTY_NOTICES.md) for dependency details and license notices.
 
-ERA5-GRiTS accesses the public [NSF NCAR GDEX](https://gdex.ucar.edu/datasets/d633000/) distribution of hourly ERA5 at 0.25° resolution. **No CDS account or API key is required.** It produces local **Zarr cubes, a Parquet catalog, and provenance records** for a requested bounding box, with product reuse, automatic rate-limit cooldowns, and offline extraction. This guide covers **release candidate `1.0.0rc1`**. See the [support scope](#current-status-and-support-scope).
+ERA5-GRiTS accesses the public [NSF NCAR GDEX](https://gdex.ucar.edu/datasets/d633000/) distribution of hourly ERA5 at 0.25° resolution. **No CDS account or API key is required.** It produces local **Zarr cubes, a Parquet catalog, and provenance records** for a requested bounding box, with product reuse, automatic rate-limit cooldowns, and offline extraction. This guide covers **`1.0.0`**. See the [support scope](#current-status-and-support-scope).
 
 ## Quick start
 
 ### 1. Install
 
-You need **Python 3.12+, Git**, and an internet connection to GitHub and the Python package index for the initial installation. The following commands fetch the candidate branch.
+You need **Python 3.12+, Git**, and an internet connection to GitHub and the Python package index for the initial installation. If you have a checkout or an unpacked source distribution, enter the directory containing `pyproject.toml`. Once the `v1.0.0` tag is available, you can also fetch that version directly.
 
 ```sh
-git clone --branch release/v1.0.0rc1 https://github.com/ottoKae/ERA5-GRiTS.git
+git clone --branch v1.0.0 https://github.com/ottoKae/ERA5-GRiTS.git
 cd ERA5-GRiTS
 ```
 
-If you unpacked a source distribution, enter the directory containing `pyproject.toml`. If you already installed the wheel, skip the installation steps and go to the diagnostics below. For the wheel or the published `0.1.0b1` Python source distribution, first save the [surface example](config/surface.example.yaml) and [pressure example](config/pressure.example.yaml) from the repository under `config/` in your working directory.
+For a wheel installation, activate the virtual environment below and replace the source install command with `python -m pip install "./era5grits-1.0.0-py3-none-any.whl[spatial]"`. Adjust the path to your wheel. The `spatial` extra provides the dependencies for vector masks. Wheel users also need to save the [surface example](config/surface.example.yaml) and [pressure example](config/pressure.example.yaml) under `config/` in the working directory.
 
 <details open>
 <summary>Windows · PowerShell</summary>
@@ -61,7 +61,7 @@ era5grits --help
 
 </details>
 
-The `spatial` extra installs dependencies for vector-boundary operations. This repository can be cloned, installed, and run on its own, while **RDH remains a required runtime dependency**. Pip installs the pinned RDH commit `0ac6532dc2de606566ab1a9980b2aee462c8b809` from [`pyproject.toml`](pyproject.toml). You do not need to maintain a separate RDH source checkout or start the RDH web app, service, or CLI. The pin keeps the dependency at the interface and behavior validated by this project; it does not follow upstream updates automatically.
+This repository can be cloned, installed, and run on its own. **RDH is a required runtime dependency**. Pip installs the pinned RDH commit `0ac6532dc2de606566ab1a9980b2aee462c8b809` from [`pyproject.toml`](pyproject.toml). You do not need to maintain a separate RDH source checkout or start the RDH web app, service, or CLI. The pin keeps the dependency at the interface and behavior validated by this project across upstream updates.
 
 Common diagnostics:
 
@@ -193,7 +193,7 @@ Do not assume files from different routes have identical bytes based only on the
 
 ## Current status and support scope
 
-**Release candidate `1.0.0rc1`** covers the eight validated variables listed below. Published versions and assets are available on [GitHub Releases](https://github.com/ottoKae/ERA5-GRiTS/releases).
+**Stable support in `1.0.0`** covers the eight validated variables listed below. Published versions and assets are available on [GitHub Releases](https://github.com/ottoKae/ERA5-GRiTS/releases).
 
 **Changes since Beta**
 
@@ -207,7 +207,7 @@ Before publishing a product, the pipeline checks the requested grid and retains 
 | Forecasts (experimental) | `lsp` requires a whole-file route. Only the S3 sample for the hour ending at 00 UTC on 2017-01-01 was checked value by value. Plans spanning multiple files can assign the same hours twice. Avoid daily or monthly production runs. Total precipitation (`tp`), mean rates, extremes, and instantaneous forecasts remain unverified. |
 | Cube reading, read-only status, and station CSV | Checked against real local archives. |
 | Vector boundary masks | Synthetic geometries and a public geoBoundaries Henan sample have been checked with projected GeoPackages, UTF-8 Shapefiles, and CRS transformations. The sample is not an authoritative administrative boundary. |
-| Platforms and installation | At Beta release, Windows and Ubuntu Linux on Python 3.12 each passed 153 offline tests and packaging/install checks. See [dual-platform CI](https://github.com/ottoKae/ERA5-GRiTS/actions/runs/48234714693). macOS has not been included in CI or separately validated. |
+| Platforms and installation | Windows and Ubuntu Linux on Python 3.12 each passed 162 offline tests and packaging checks in [RC1 CI](https://github.com/ottoKae/ERA5-GRiTS/actions/runs/48923475294). See [CI results by commit](https://github.com/ottoKae/ERA5-GRiTS/actions/workflows/tests.yml). macOS has not been included in CI or separately validated. |
 | Coverage and data sources | The full nine-year archive and all 224 planned items are not complete. The current workflow uses public NCAR sources; CDS is not integrated. |
 
 The software provides regional grid selection, source and value checks, verifiable cache reuse, rate-limit pauses, and offline extraction. Public-service rate limits and network variability still affect downloads. An HTTP 429 response does not establish a fixed per-user quota or rate-limit window. During operation, the software monitors free disk space and requests a stop when it falls below the reserve threshold.
