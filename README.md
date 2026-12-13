@@ -10,7 +10,7 @@
 
 <p align="center">
   <a href="#快速开始"><img src="https://img.shields.io/badge/Python-3.12%2B-3776AB?logo=python&amp;logoColor=white" alt="Python 3.12 及以上"></a>
-  <a href="#当前状态与支持范围"><img src="https://img.shields.io/badge/version-1.0.0-blue" alt="版本 1.0.0"></a>
+  <a href="#当前状态与支持范围"><img src="https://img.shields.io/badge/version-1.0.1-blue" alt="版本 1.0.1"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-green" alt="MIT 许可证"></a>
   <a href="https://github.com/ottoKae/ERA5-GRiTS/actions"><img src="https://img.shields.io/badge/CI-Windows%20%7C%20Linux-blue" alt="Windows 和 Linux 双平台 CI"></a>
   <a href="https://github.com/ottoKae/ERA5-GRiTS/actions/runs/48927605737"><img src="https://img.shields.io/badge/macOS-15.8.3%20arm64-blue" alt="已单独验证 macOS 15.8.3 arm64、Python 3.12.10"></a>
@@ -22,20 +22,20 @@
 
 感谢 ResearchDataHub 的作者与贡献者提供 NCAR 数据发现和 HTTP 传输能力。本项目在运行时直接调用 RDH，并在此基础上实现 ERA5 专用科学处理、产品复用与本地分析接口。完整依赖归属与许可证见 [第三方致谢](THIRD_PARTY_NOTICES.md)。
 
-通过 [NSF NCAR GDEX](https://gdex.ucar.edu/datasets/d633000/) 公开访问路线免费获取 ERA5 0.25° 逐小时数据，**无需 CDS 账号或 API Key**，按指定经纬度框生成本地 **Zarr Cube、Parquet 目录与来源记录**，支持成果复用、限流自动冷却和离线提取。本页对应 **`1.0.0`**，见[支持范围](#当前状态与支持范围)。
+通过 [NSF NCAR GDEX](https://gdex.ucar.edu/datasets/d633000/) 公开访问路线免费获取 ERA5 0.25° 逐小时数据，**无需 CDS 账号或 API Key**，按指定经纬度框生成本地 **Zarr Cube、Parquet 目录与来源记录**，支持成果复用、限流自动冷却和离线提取。本页对应 **`1.0.1`**，见[支持范围](#当前状态与支持范围)。
 
 ## 快速开始
 
 ### 1. 安装
 
-需要 **Python 3.12+、Git**，以及首次安装时访问 GitHub 和 Python 包源的网络连接。已有源码或已解压源码包时，进入包含 `pyproject.toml` 的目录即可。`v1.0.0` 标签发布后，也可以按标签获取对应版本。
+需要 **Python 3.12+、Git**，以及首次安装时访问 GitHub 和 Python 包源的网络连接。已有源码或已解压源码包时，进入包含 `pyproject.toml` 的目录即可。也可以按标签获取 `v1.0.1` 源码。
 
 ```sh
-git clone --branch v1.0.0 https://github.com/ottoKae/ERA5-GRiTS.git
+git clone --branch v1.0.1 https://github.com/ottoKae/ERA5-GRiTS.git
 cd ERA5-GRiTS
 ```
 
-使用 wheel 时，在下方激活虚拟环境后，将源码安装命令换成 `python -m pip install "./era5grits-1.0.0-py3-none-any.whl[spatial]"`，按实际位置调整文件路径。`spatial` 提供矢量掩膜依赖。wheel 用户还需将[地表示例](config/surface.example.yaml)和[气压层示例](config/pressure.example.yaml)保存到工作目录的 `config/` 下。
+使用 wheel 时，在下方激活虚拟环境后，将源码安装命令换成 `python -m pip install "./era5grits-1.0.1-py3-none-any.whl[spatial]"`，按实际位置调整文件路径。`spatial` 提供矢量掩膜依赖。wheel 用户还需将[地表示例](config/surface.example.yaml)和[气压层示例](config/pressure.example.yaml)保存到工作目录的 `config/` 下。
 
 <details open>
 <summary>Windows · PowerShell</summary>
@@ -191,27 +191,27 @@ S3 启用 `stream_bulk: true` 时，若传输量刚好达到预算，完整原�
 
 ## 当前状态与支持范围
 
-**`1.0.0` 的稳定支持范围**包括下表已验收的八个变量。已发布的版本与附件见 [GitHub Releases](https://github.com/ottoKae/ERA5-GRiTS/releases)。
+**`1.0.1` 的稳定支持范围**包括下表已验收的八个变量。已发布的版本与附件见 [GitHub Releases](https://github.com/ottoKae/ERA5-GRiTS/releases)。
 
-**相对 Beta 的变化**　产品写出前核对所请求的格点，缺行或缺列时停止并保留输入。同一变量跨产品拼接时遇到单位冲突会报错，不自动换算。单元 ID 规则保持不变，仅更改 `region` 标签后，`status` 仍能识别已复用的产品。
+**1.0.1 修复**　`lsp` 跨文件交接时，每个有效时次只分配给一个文件。程序在下载前检查旧预报计划中越界、重叠或缺失的时段。有效计划和单元 ID 保持不变。
 
 | 能力 | 验收范围与限制 |
 | --- | --- |
 | 地表与气压层分析场 | NCSS 实样已验收逐小时地表 `t2m, d2m, u10, v10` 和气压层 `t, q`。气压层按实际返回的坐标以 hPa 选择，已验收 37 层样本。 |
 | 柱积分与静态场 | NCSS 实样已验收逐小时 `viwve` 和二维静态 `lsm`。读取静态场时保留原始分数值。 |
-| 其他分析变量 | `sp, msl, u, v, z, r, clwc, ciwc` 已有映射，尚未逐项完成实样验收。 |
+| 其他分析变量 | `sp, msl, u, v, z, r, clwc, ciwc` 已有映射，仍按变量和时段逐项验收，未纳入八项稳定支持范围。 |
 | 预报类（实验性） | `lsp` 仅走整文件路线。真实 S3 样本仅逐值核对了截至 2017-01-01 00 UTC 的一小时累计量。`v1.0.0` 的跨文件计划可能重复分配时次，见下方恢复说明。总降水 `tp`、均值、极值和预报瞬时量均未验收。 |
 | Cube 读取、只读状态与站点 CSV | 已在真实本地归档上完成检查。 |
 | 矢量边界掩膜 | 已验收合成几何及公开 geoBoundaries 河南样本的投影 GPKG、UTF-8 Shapefile 与 CRS 转换；样本不代表权威行政区划。 |
-| Windows 与 Linux | Windows 和 Ubuntu Linux（Python 3.12）在 [1.0.0 双平台 CI](https://github.com/ottoKae/ERA5-GRiTS/actions/runs/48925240623) 各通过 162 项离线测试及打包安装检查。[查看各提交的 CI 结果](https://github.com/ottoKae/ERA5-GRiTS/actions/workflows/tests.yml)。 |
-| macOS | 1.0.0 在 [macOS 15.8.3、Apple Silicon（arm64）、Python 3.12.10](https://github.com/ottoKae/ERA5-GRiTS/actions/runs/48927605737) 单独通过 162 项离线测试，已发布的 wheel 另通过 5 项空间测试。尚未验证 Intel Mac，常规 CI 仍仅运行 Windows 和 Ubuntu。 |
+| Windows 与 Linux | Windows 和 Ubuntu Linux（Python 3.12）在 [LSP 修复的双平台 CI](https://github.com/ottoKae/ERA5-GRiTS/actions/runs/48928324402) 各通过 178 项离线测试及打包安装检查。[查看各提交的 CI 结果](https://github.com/ottoKae/ERA5-GRiTS/actions/workflows/tests.yml)。 |
+| macOS | 1.0.0 在 [macOS 15.8.3、Apple Silicon（arm64）、Python 3.12.10](https://github.com/ottoKae/ERA5-GRiTS/actions/runs/48927605737) 单独通过 162 项离线测试，已发布的 wheel 另通过 5 项空间测试。尚未在 macOS 上验证 1.0.1，也未验证 Intel Mac，常规 CI 仍仅运行 Windows 和 Ubuntu。 |
 | 覆盖与数据源 | 九年全量及完整 224 条目尚未完成；当前工作流使用 NCAR 公开源，CDS 尚未接入。 |
 
 软件提供区域格点选择、来源与数值校验、可验证的缓存复用、限流暂停及离线提取。公共服务的限流和公网波动仍会影响下载；HTTP 429 不能据此推定固定的单用户配额或限流窗口。运行期会监测磁盘剩余空间，并在低于预留阈值时请求停止任务。
 
 ### 恢复旧版 LSP 计划
 
-交接日的 06 UTC 属于前一文件，07 UTC 起属于后一文件。`main` 已修正分配，已发布的 `v1.0.0` 标签和安装包仍保留旧行为。试用修复时，将安装步骤中的 `--branch v1.0.0` 换为 `--branch main`，从源码安装。整日交接和中断恢复已用两个合成文件验证，真实双文件逐值验收仍待完成，暂勿用于整日或整月生产。
+交接日的 06 UTC 属于前一文件，07 UTC 起属于后一文件。使用 `v1.0.0` 生成过 `lsp` 计划的用户，请先按上方安装步骤升级到 `v1.0.1`，再用原配置执行 `plan`。整日交接和中断恢复已用两个合成文件验证，真实双文件逐值验收仍待完成，暂勿用于整日或整月生产。
 
 若 `plan` 或 `process` 报告旧计划越界、重叠或缺时，请保留原计划和成品。等待原目录的冷却到期，复制配置，将 `output_root` 指向新的空目录，再运行 `era5grits plan --config config/lsp_retry.yaml`（替换为新配置路径）。核对每月文件、时段和下载量后，按需运行 `process`。有效旧计划和已完成的单小时产品可继续在原目录复用。
 

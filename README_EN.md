@@ -10,7 +10,7 @@
 
 <p align="center">
   <a href="#quick-start"><img src="https://img.shields.io/badge/Python-3.12%2B-3776AB?logo=python&amp;logoColor=white" alt="Python 3.12 or later"></a>
-  <a href="#current-status-and-support-scope"><img src="https://img.shields.io/badge/version-1.0.0-blue" alt="Version 1.0.0"></a>
+  <a href="#current-status-and-support-scope"><img src="https://img.shields.io/badge/version-1.0.1-blue" alt="Version 1.0.1"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-green" alt="MIT License"></a>
   <a href="https://github.com/ottoKae/ERA5-GRiTS/actions"><img src="https://img.shields.io/badge/CI-Windows%20%7C%20Linux-blue" alt="Windows and Linux CI"></a>
   <a href="https://github.com/ottoKae/ERA5-GRiTS/actions/runs/48927605737"><img src="https://img.shields.io/badge/macOS-15.8.3%20arm64-blue" alt="Tested separately on macOS 15.8.3 arm64 with Python 3.12.10"></a>
@@ -22,20 +22,20 @@
 
 We thank the ResearchDataHub authors and contributors for providing NCAR data discovery and HTTP transfer capabilities. ERA5-GRiTS calls RDH at runtime and adds ERA5-specific scientific processing, product reuse, and local analysis interfaces. See [third-party acknowledgements](THIRD_PARTY_NOTICES.md) for dependency details and license notices.
 
-ERA5-GRiTS accesses the public [NSF NCAR GDEX](https://gdex.ucar.edu/datasets/d633000/) distribution of hourly ERA5 at 0.25° resolution. **No CDS account or API key is required.** It produces local **Zarr cubes, a Parquet catalog, and provenance records** for a requested bounding box, with product reuse, automatic rate-limit cooldowns, and offline extraction. This guide covers **`1.0.0`**. See the [support scope](#current-status-and-support-scope).
+ERA5-GRiTS accesses the public [NSF NCAR GDEX](https://gdex.ucar.edu/datasets/d633000/) distribution of hourly ERA5 at 0.25° resolution. **No CDS account or API key is required.** It produces local **Zarr cubes, a Parquet catalog, and provenance records** for a requested bounding box, with product reuse, automatic rate-limit cooldowns, and offline extraction. This guide covers **`1.0.1`**. See the [support scope](#current-status-and-support-scope).
 
 ## Quick start
 
 ### 1. Install
 
-You need **Python 3.12+, Git**, and an internet connection to GitHub and the Python package index for the initial installation. If you have a checkout or an unpacked source distribution, enter the directory containing `pyproject.toml`. Once the `v1.0.0` tag is available, you can also fetch that version directly.
+You need **Python 3.12+, Git**, and an internet connection to GitHub and the Python package index for the initial installation. If you have a checkout or an unpacked source distribution, enter the directory containing `pyproject.toml`. You can also check out the `v1.0.1` tag directly.
 
 ```sh
-git clone --branch v1.0.0 https://github.com/ottoKae/ERA5-GRiTS.git
+git clone --branch v1.0.1 https://github.com/ottoKae/ERA5-GRiTS.git
 cd ERA5-GRiTS
 ```
 
-For a wheel installation, activate the virtual environment below and replace the source install command with `python -m pip install "./era5grits-1.0.0-py3-none-any.whl[spatial]"`. Adjust the path to your wheel. The `spatial` extra provides the dependencies for vector masks. Wheel users also need to save the [surface example](config/surface.example.yaml) and [pressure example](config/pressure.example.yaml) under `config/` in the working directory.
+For a wheel installation, activate the virtual environment below and replace the source install command with `python -m pip install "./era5grits-1.0.1-py3-none-any.whl[spatial]"`. Adjust the path to your wheel. The `spatial` extra provides the dependencies for vector masks. Wheel users also need to save the [surface example](config/surface.example.yaml) and [pressure example](config/pressure.example.yaml) under `config/` in the working directory.
 
 <details open>
 <summary>Windows · PowerShell</summary>
@@ -193,29 +193,29 @@ Do not assume files from different routes have identical bytes based only on the
 
 ## Current status and support scope
 
-**Stable support in `1.0.0`** covers the eight validated variables listed below. Published versions and assets are available on [GitHub Releases](https://github.com/ottoKae/ERA5-GRiTS/releases).
+**Stable support in `1.0.1`** covers the eight validated variables listed below. Published versions and assets are available on [GitHub Releases](https://github.com/ottoKae/ERA5-GRiTS/releases).
 
-**Changes since Beta**
+**Fix in 1.0.1**
 
-Before publishing a product, the pipeline checks the requested grid and retains the input if rows or columns are missing. Combining products for the same variable raises an error on conflicting units without converting values. Unit IDs are unchanged. After a `region` label change, `status` recognizes reused products by unit ID.
+The `lsp` planner assigns each valid hour to one file at a file boundary. Before downloading, the pipeline checks saved forecast plans for out-of-range slices, overlaps and gaps. Valid plans and unit IDs remain unchanged.
 
 | Area | Validation and limits |
 | --- | --- |
 | Surface and pressure-level analyses | Validated hourly NCSS samples for surface fields `t2m, d2m, u10, v10` and pressure-level fields `t, q`. Levels are selected in hPa using the returned coordinates. The sample covered all 37 levels. |
 | Vertically integrated and static fields | Validated NCSS samples for hourly `viwve` and two-dimensional static `lsm`. The land–sea mask retains its original fractional values. |
-| Other analysis fields | Mappings exist for `sp, msl, u, v, z, r, clwc, ciwc`. Individual validation against real files is pending. |
+| Other analysis fields | Mappings exist for `sp, msl, u, v, z, r, clwc, ciwc`. Validation is tracked separately for each variable and time range. These fields remain outside the eight stable variables. |
 | Forecasts (experimental) | `lsp` requires a whole-file route. Only the S3 sample for the hour ending at 00 UTC on 2017-01-01 was checked value by value. Cross-file plans in `v1.0.0` can assign the same hours twice. See the recovery steps below. Total precipitation (`tp`), mean rates, extremes, and instantaneous forecasts remain unverified. |
 | Cube reading, read-only status, and station CSV | Checked against real local archives. |
 | Vector boundary masks | Synthetic geometries and a public geoBoundaries Henan sample have been checked with projected GeoPackages, UTF-8 Shapefiles, and CRS transformations. The sample is not an authoritative administrative boundary. |
-| Windows and Linux | Windows and Ubuntu Linux on Python 3.12 each passed 162 offline tests and packaging checks in [1.0.0 CI](https://github.com/ottoKae/ERA5-GRiTS/actions/runs/48925240623). See [CI results by commit](https://github.com/ottoKae/ERA5-GRiTS/actions/workflows/tests.yml). |
-| macOS | Version 1.0.0 passed 162 offline tests in a [separate run on macOS 15.8.3, Apple Silicon (arm64), Python 3.12.10](https://github.com/ottoKae/ERA5-GRiTS/actions/runs/48927605737). The published wheel also passed five spatial tests. Intel Macs remain unverified. Routine CI covers Windows and Ubuntu. |
+| Windows and Linux | Windows and Ubuntu Linux on Python 3.12 each passed 178 offline tests and packaging checks in the [CI run for the LSP fix](https://github.com/ottoKae/ERA5-GRiTS/actions/runs/48928324402). See [CI results by commit](https://github.com/ottoKae/ERA5-GRiTS/actions/workflows/tests.yml). |
+| macOS | Version 1.0.0 passed 162 offline tests in a [separate run on macOS 15.8.3, Apple Silicon (arm64), Python 3.12.10](https://github.com/ottoKae/ERA5-GRiTS/actions/runs/48927605737). The published wheel also passed five spatial tests. Version 1.0.1 on macOS and Intel Macs remain unverified. Routine CI covers Windows and Ubuntu. |
 | Coverage and data sources | The full nine-year archive and all 224 planned items are not complete. The current workflow uses public NCAR sources; CDS is not integrated. |
 
 The software provides regional grid selection, source and value checks, verifiable cache reuse, rate-limit pauses, and offline extraction. Public-service rate limits and network variability still affect downloads. An HTTP 429 response does not establish a fixed per-user quota or rate-limit window. During operation, the software monitors free disk space and requests a stop when it falls below the reserve threshold.
 
 ### Recover an older LSP plan
 
-On a file boundary, 06 UTC belongs to the earlier file and 07 UTC onward to the next one. The fix is on `main`. The published `v1.0.0` tag and packages retain the old behavior. To try the fix, replace `--branch v1.0.0` with `--branch main` in the installation instructions and install from source. A full day and interrupted transfers were tested with two synthetic files. Avoid daily or monthly production runs until the handoff has been checked value by value with two real files.
+On a file boundary, 06 UTC belongs to the earlier file and 07 UTC onward to the next one. If you created an `lsp` plan with `v1.0.0`, upgrade to `v1.0.1` as described above and run `plan` with the original configuration. A full day and interrupted transfers were tested with two synthetic files. Avoid daily or monthly production runs until the handoff has been checked value by value with two real files.
 
 If `plan` or `process` reports an out-of-range slice, overlap, or gap, keep the original plan and products. Let any cooldown in the original directory expire. Copy the configuration, set `output_root` to a new empty directory, and run `era5grits plan --config config/lsp_retry.yaml` with the new configuration path. Check each month's files, time ranges, and transfer sizes before running `process` as needed. Valid older plans and completed single-hour products remain reusable in the original directory.
 
