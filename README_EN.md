@@ -16,7 +16,7 @@
   <a href="https://github.com/ottoKae/ERA5-GRiTS/actions/runs/48927605737"><img src="https://img.shields.io/badge/macOS-15.8.3%20arm64-blue" alt="Tested separately on macOS 15.8.3 arm64 with Python 3.12.10"></a>
 </p>
 
-**English · [简体中文](README.md)**
+**English · [简体中文](README.md) · [GRiTS Data Cubes](https://github.com/ottoKae/GRiTS-Resolver)**
 
 **ERA5-GRiTS is an ERA5-focused scientific data pipeline built on the data acquisition capabilities of [ResearchDataHub (RDH)](https://github.com/Neiyako/ResearchDataHub). Its core contribution is a verifiable, recoverable regional Data Cube workflow that is ready for analysis.**
 
