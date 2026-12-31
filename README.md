@@ -16,7 +16,7 @@
   <a href="https://github.com/ottoKae/ERA5-GRiTS/actions/runs/48927605737"><img src="https://img.shields.io/badge/macOS-15.8.3%20arm64-blue" alt="已单独验证 macOS 15.8.3 arm64、Python 3.12.10"></a>
 </p>
 
-**[English](README_EN.md) · 简体中文 · [GRiTS Data Cubes](https://github.com/ottoKae/GRiTS-Resolver/blob/main/README.zh-CN.md)**
+**[English](README_EN.md) · 简体中文 · [GRiTS Agent](https://github.com/ottoKae/GRiTS_Data_Cubes_Agent/blob/main/README.zh-CN.md)**
 
 **ERA5-GRiTS 是基于 [ResearchDataHub（RDH）](https://github.com/Neiyako/ResearchDataHub) 数据获取能力构建的 ERA5 专用科研数据管线。核心成果是可验证、可恢复、可直接分析的区域 Data Cube 工作流。**
 
