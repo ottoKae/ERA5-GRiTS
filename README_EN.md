@@ -10,8 +10,8 @@
 
 <p align="center">
   <a href="#quick-start"><img src="https://img.shields.io/badge/Python-3.12%2B-3776AB?logo=python&amp;logoColor=white" alt="Python 3.12 or later"></a>
-  <a href="#current-status-and-support-scope"><img src="https://img.shields.io/badge/version-1.0.1-blue" alt="Version 1.0.1"></a>
-  <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-green" alt="MIT License"></a>
+  <a href="#current-status-and-support-scope"><img src="https://img.shields.io/badge/version-1.0.2-blue" alt="Version 1.0.2"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-GRiTS%20NC%201.0-226476" alt="GRiTS Noncommercial Software License 1.0"></a>
   <a href="https://github.com/ottoKae/ERA5-GRiTS/actions"><img src="https://img.shields.io/badge/CI-Windows%20%7C%20Linux-blue" alt="Windows and Linux CI"></a>
   <a href="https://github.com/ottoKae/ERA5-GRiTS/actions/runs/48927605737"><img src="https://img.shields.io/badge/macOS-15.8.3%20arm64-blue" alt="Tested separately on macOS 15.8.3 arm64 with Python 3.12.10"></a>
 </p>
@@ -22,20 +22,20 @@
 
 We thank the ResearchDataHub authors and contributors for providing NCAR data discovery and HTTP transfer capabilities. ERA5-GRiTS calls RDH at runtime and adds ERA5-specific scientific processing, product reuse, and local analysis interfaces. See [third-party acknowledgements](THIRD_PARTY_NOTICES.md) for dependency details and license notices.
 
-ERA5-GRiTS accesses the public [NSF NCAR GDEX](https://gdex.ucar.edu/datasets/d633000/) distribution of hourly ERA5 at 0.25° resolution. **No CDS account or API key is required.** It produces local **Zarr cubes, a Parquet catalog, and provenance records** for a requested bounding box, with product reuse, automatic rate-limit cooldowns, and offline extraction. This guide covers **`1.0.1`**. See the [support scope](#current-status-and-support-scope).
+ERA5-GRiTS accesses the public [NSF NCAR GDEX](https://gdex.ucar.edu/datasets/d633000/) distribution of hourly ERA5 at 0.25° resolution. **No CDS account or API key is required.** It produces local **Zarr cubes, a Parquet catalog, and provenance records** for a requested bounding box, with product reuse, automatic rate-limit cooldowns, and offline extraction. This guide covers **`1.0.2`**. See the [support scope](#current-status-and-support-scope).
 
 ## Quick start
 
 ### 1. Install
 
-You need **Python 3.12+, Git**, and an internet connection to GitHub and the Python package index for the initial installation. If you have a checkout or an unpacked source distribution, enter the directory containing `pyproject.toml`. You can also check out the `v1.0.1` tag directly.
+You need **Python 3.12+, Git**, and an internet connection to GitHub and the Python package index for the initial installation. If you have a checkout or an unpacked source distribution, enter the directory containing `pyproject.toml`. You can also clone the main branch.
 
 ```sh
-git clone --branch v1.0.1 https://github.com/ottoKae/ERA5-GRiTS.git
+git clone --branch main https://github.com/ottoKae/ERA5-GRiTS.git
 cd ERA5-GRiTS
 ```
 
-For a wheel installation, activate the virtual environment below and replace the source install command with `python -m pip install "./era5grits-1.0.1-py3-none-any.whl[spatial]"`. Adjust the path to your wheel. The `spatial` extra provides the dependencies for vector masks. Wheel users also need to save the [surface example](config/surface.example.yaml) and [pressure example](config/pressure.example.yaml) under `config/` in the working directory.
+For a wheel installation, activate the virtual environment below and replace the source install command with `python -m pip install "./era5grits-1.0.2-py3-none-any.whl[spatial]"`. Adjust the path to your wheel. The `spatial` extra provides the dependencies for vector masks. Wheel users also need to save the [surface example](config/surface.example.yaml) and [pressure example](config/pressure.example.yaml) under `config/` in the working directory.
 
 <details open>
 <summary>Windows · PowerShell</summary>
@@ -193,7 +193,7 @@ Do not assume files from different routes have identical bytes based only on the
 
 ## Current status and support scope
 
-**Stable support in `1.0.1`** covers the eight validated variables listed below. Published versions and assets are available on [GitHub Releases](https://github.com/ottoKae/ERA5-GRiTS/releases).
+**Stable support in `1.0.2`** covers the eight validated variables listed below. Published versions and assets are available on [GitHub Releases](https://github.com/ottoKae/ERA5-GRiTS/releases).
 
 **Fix in 1.0.1**
 
@@ -215,7 +215,7 @@ The software provides regional grid selection, source and value checks, verifiab
 
 ### Recover an older LSP plan
 
-On a file boundary, 06 UTC belongs to the earlier file and 07 UTC onward to the next one. If you created an `lsp` plan with `v1.0.0`, upgrade to `v1.0.1` as described above and run `plan` with the original configuration. A full day and interrupted transfers were tested with two synthetic files. Avoid daily or monthly production runs until the handoff has been checked value by value with two real files.
+On a file boundary, 06 UTC belongs to the earlier file and 07 UTC onward to the next one. If you created an `lsp` plan with `v1.0.0`, upgrade to `v1.0.1` or later as described above and run `plan` with the original configuration. A full day and interrupted transfers were tested with two synthetic files. Avoid daily or monthly production runs until the handoff has been checked value by value with two real files.
 
 If `plan` or `process` reports an out-of-range slice, overlap, or gap, keep the original plan and products. Let any cooldown in the original directory expire. Copy the configuration, set `output_root` to a new empty directory, and run `era5grits plan --config config/lsp_retry.yaml` with the new configuration path. Check each month's files, time ranges, and transfer sizes before running `process` as needed. Valid older plans and completed single-hour products remain reusable in the original directory.
 
@@ -233,5 +233,7 @@ Tests use synthetic data and a local HTTP fixture. They do not download ERA5 and
 
 ## License and data citation
 
-- **Software license:** [MIT License](LICENSE). RDH copyright and license notices are retained in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
+**[GRiTS Noncommercial Software License 1.0](LICENSE)**　Starting with `1.0.2`, project-owned code is free for noncommercial research, teaching and personal projects. **Commercial use and paid delivery are prohibited**, including paid client work by universities, internal business use and paid APIs. Earlier versions and third-party materials retain their original terms.
+
+- RDH copyright and license notices are retained in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
 - **Data citation:** ERA5 is provided by ECMWF/Copernicus and distributed by NSF NCAR GDEX. The dataset DOI is [10.5065/BH6N-5N20](https://doi.org/10.5065/BH6N-5N20), and the GDEX page states CC BY 4.0. Cite and acknowledge the data according to provider requirements; the software license does not replace data citation obligations. See [third-party acknowledgements and data citation](THIRD_PARTY_NOTICES.md).
